@@ -1189,3 +1189,72 @@ export function placeDesignators(question, instrumentIds) {
   }
   return [];
 }
+
+// HYS14's seismometer clock (Chronfix, coszo-hub/chronfix, examples/HYS14): wrong from 10 Aug 2022, where Chronfix's
+// hourly record of it begins, to 8 May 2025, drifting and resynced 32 times, up to about 50 s either way (24 Oct 2022,
+// May 2023); zero from then to the record's end (1 May 2026). Every channel of the seismometer shares that clock; the
+// station's PREST (location 10) and VEL3D (location 20) keep their own time.
+export const HYS14_CLOCK = { from: "2022-08-10", to: "2025-05-08", url: "https://github.com/coszo-hub/chronfix" };
+const HYS14 = /\bHYS[\s-]?14\b/i;
+const HYS14_OWN_CLOCK = /\b(?:prest|pressure|vel3d|current(?:s| meter)?|water velocity|LDO|UDO|LK1|UK1|LO[ENZ]|LKO)\b/i;
+const CLOCK_WORDS = /\b(?:timing|clocks?|drift(?:s|ed|ing)?|resync\w*|chronfix|time (?:error|offset|shift|correction)s?|timestamps?)\b/i;
+
+const TIMING_ERROR = /\b(?:timing|clock|time)\s+(?:errors?|problems?|issues?|offsets?|drifts?|faults?)\b|\bclock\s+(?:was|is|were)\s+(?:wrong|off)\b|\bclocks?\s+drift/i;
+const SEISMIC_THING = /\b(?:seismometers?|seismographs?|OBS|seismic|stations?|instruments?|sensors?)\b/i;
+
+// A question about HYS14's timing ("when was HYS14's clock wrong"), or about which seismometer or instrument has a
+// timing error ("which seismometer has a timing error"): HYS14's is the one the corpus knows.
+export function asksHys14Clock(question) {
+  const q = String(question || "");
+  return (HYS14.test(q) && CLOCK_WORDS.test(q)) || (TIMING_ERROR.test(q) && SEISMIC_THING.test(q));
+}
+
+// The record of HYS14's timing error, for the evidence of a question about it: the corpus's Chronfix records say
+// "clock error" with no dates, and Gemma, asked about a timing error, said no seismometer had one.
+export function hys14ClockRecord() {
+  return {
+    chunk_id: "hys14_clock_error", collection_id: "coszo_hub", collection_label: "coszo_hub", score: 1, metadata: {},
+    title: "HYS14 seismometer timing (clock) error, corrected by Chronfix",
+    text: "The HYS14 ocean-bottom seismometer (OO.HYS14, Southern Hydrate Ridge Summit) had a timing error: its clock was "
+      + "wrong from 10 August 2022, where Chronfix's hourly record of it begins, to 8 May 2025. The clock drifted "
+      + "continuously and was resynced 32 times; its timestamps were off by up to about 50 seconds, early or late "
+      + "(24 October 2022, and May 2023). From 8 May 2025 to the end of the record (1 May 2026) the correction is zero. "
+      + "The error affects every channel of the seismometer, which share its clock, and not the station's PREST "
+      + "pressure (location 10) or VEL3D current meter (location 20), which keep their own time. Chronfix "
+      + `(${HYS14_CLOCK.url}) holds the hourly correction and applies it to HYS14 MiniSEED: corrected time = apparent `
+      + "time minus the clock error at that time, split at each resync. It was measured from ambient-noise "
+      + "cross-correlation of HYS14 with HYS12, a nearby station with good timing.",
+    citations: [{ source_id: "hys14_clock_error", title: "Chronfix: HYS14 clock correction (COSZO Hub)", url: HYS14_CLOCK.url }],
+  };
+}
+
+// The days a question names, as [first, last] UTC days: dates with a year (2023-03-01, 1 March 2023, March 1st 2023,
+// 2023 Mar 1), then months ("March 2023"), then years, each taken out of the question once read so a date's year is
+// not also a year asked; with two or more, the span between them too ("from 2021 to 2026").
+function namedSpans(question) {
+  let q = String(question || "").toLowerCase();
+  const spans = [], pad = (n) => String(n).padStart(2, "0"), month = (name) => MONTHS.indexOf(name.slice(0, 3)) + 1;
+  const take = (re, toSpan) => { q = q.replace(re, (...m) => { const s = toSpan(m); if (s) spans.push(s); return " "; }); };
+  const dayOf = (y, m, d) => { const iso = `${y}-${pad(m)}-${pad(d)}`; return [iso, iso]; };
+  const Y = "(20\\d{2})", SEPY = "(?:,\\s*|\\s*[-/.]\\s*|\\s+)";
+  take(/\b(20\d{2})-(\d{1,2})-(\d{1,2})\b/g, ([, y, m, d]) => dayOf(y, m, d));
+  take(new RegExp(`\\b${Y}${SEP}${MONTH}${SEP}${DAY}\\b`, "g"), ([, y, name, d]) => dayOf(y, month(name), d));
+  take(new RegExp(`\\b${MONTH}${SEP}${DAY}\\b${SEPY}${Y}\\b`, "g"), ([, name, d, y]) => dayOf(y, month(name), d));
+  take(new RegExp(`\\b${DAY}${SEP}(?:of\\s+)?${MONTH}${SEPY}${Y}\\b`, "g"), ([, d, name, y]) => dayOf(y, month(name), d));
+  take(new RegExp(`\\b${MONTH}(?:\\s+|\\s*[-/.,]\\s*)${Y}\\b`, "g"), ([, name, y]) =>
+    [`${y}-${pad(month(name))}-01`, new Date(Date.UTC(+y, month(name), 0)).toISOString().slice(0, 10)]);
+  take(/\b(20\d{2})\b/g, ([, y]) => [`${y}-01-01`, `${y}-12-31`]);
+  if (spans.length > 1) spans.push([spans.map((s) => s[0]).sort()[0], spans.map((s) => s[1]).sort().at(-1)]);
+  return spans;
+}
+
+// The line a request for HYS14's seismometer data or code ends with when the time it names falls in the timing error.
+export function hys14ClockNote(question) {
+  const q = String(question || "");
+  if (!HYS14.test(q) || HYS14_OWN_CLOCK.test(q)) return "";
+  if (!namedSpans(q).some(([a, b]) => a <= HYS14_CLOCK.to && b >= HYS14_CLOCK.from)) return "";
+  return "**Note: HYS14 timing error.** The HYS14 seismometer's clock was wrong from 10 August 2022 to 8 May 2025 "
+    + "(drifting, resynced 32 times, off by up to about 50 s), so the timestamps of its data in that window are wrong. "
+    + `Correct them with Chronfix (${HYS14_CLOCK.url}), which holds HYS14's hourly clock correction. It applies to every `
+    + "channel of the seismometer, not to the station's PREST or VEL3D.";
+}

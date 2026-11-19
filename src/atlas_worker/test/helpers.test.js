@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
-import { paperKey, assetChunkIds, dataAccessSites, dataAccessInstruments, typeOnlyInstruments, isOrientationQuestion, isOrientationIssueQuestion, placeStations, orientationForStations, isDataAccessQuestion, distinctiveWords, isAssetQuestion, questionCodes, askedPlace, isPaperUsageQuestion, instrumentSearch, instrumentCodes, typeInventory, statusSearch, askedType, liveTargetOf, isStatusQuestion, refdesOf, liveStatusHit, locatedUntil, magnitudeFloor, isDasOverview, DAS_EXPERIMENTS, answerPrompt, axialDayWindow, evidencePackage, eventsInWindow, excerpt, isInstrumentInventoryQuestion, namedDas, parseHypo71Events, publicHit, searchText, sourceKey, sourceKind, fullTextFor, paperKeys, withPlaces, withRouteCitations, questionParts, interleave, taskRecipeIds, codeModeAnswer, withTestedScript, withoutOffRouteAccess, isAxialRecord, isCoszoRecord, isMarginQuestion, offMargin, marginAssets } from "../src/helpers.js";
+import { paperKey, assetChunkIds, dataAccessSites, dataAccessInstruments, typeOnlyInstruments, isOrientationQuestion, isOrientationIssueQuestion, placeStations, orientationForStations, isDataAccessQuestion, distinctiveWords, isAssetQuestion, questionCodes, askedPlace, isPaperUsageQuestion, instrumentSearch, instrumentCodes, typeInventory, statusSearch, askedType, liveTargetOf, isStatusQuestion, refdesOf, liveStatusHit, locatedUntil, magnitudeFloor, isDasOverview, DAS_EXPERIMENTS, answerPrompt, axialDayWindow, evidencePackage, eventsInWindow, excerpt, isInstrumentInventoryQuestion, namedDas, parseHypo71Events, publicHit, searchText, sourceKey, sourceKind, fullTextFor, paperKeys, withPlaces, withRouteCitations, questionParts, interleave, taskRecipeIds, codeModeAnswer, withTestedScript, withoutOffRouteAccess, isAxialRecord, isCoszoRecord, isMarginQuestion, offMargin, marginAssets, asksHys14Clock, hys14ClockRecord, hys14ClockNote } from "../src/helpers.js";
 
 const hypo71 = await readFile(new URL("./fixtures/hypo71_20260923.dat", import.meta.url), "utf8");
 
@@ -1276,4 +1276,24 @@ test("an asset record asked for by its station code says which station it is", a
   const other = { chunk_id: "ooi_assets_RS03CCAL-MJ03F-05-BOTPTA301", text: "t" };
   assert.equal(withStationName(other, stationDesignators("serial of AXAS1", ids)), other);   // not the station's record
   assert.equal(stationDesignators("serial of the BOTPT at Central Caldera", ids).size, 0);
+});
+
+test("HYS14 timing error: a request for its seismometer data in the window ends with the Chronfix note", () => {
+  for (const q of ["Give me code to download HYS14 seismometer data for 1 March 2023", "HYS14 waveforms from 2021 to 2026",
+    "download HYS14 data for March 2025", "code for HYS14 HHZ on 2022-09-05", "HYS14 from 1 Jan 2025 to 2 June 2025"]) {
+    assert.match(hys14ClockNote(q), /10 August 2022 to 8 May 2025.*Chronfix \(https:\/\/github\.com\/coszo-hub\/chronfix\)/s, q);
+  }
+  // After the clock was right again (a date's year is not read as the whole year), with no date, or PREST/VEL3D data.
+  for (const q of ["download HYS14 data for 1 June 2025", "download HYS14 data for June 1st, 2025", "HYS14 data 2025 Jun 1",
+    "HYS14 data from 1 June 2025 to 3 June 2025", "download HYS14 data", "HYS14 PREST pressure data in 2023",
+    "HYS14 VEL3D currents in March 2023", "AXCC1 waveforms on 1 March 2023"]) {
+    assert.equal(hys14ClockNote(q), "", q);
+  }
+});
+
+test("HYS14 timing error: a question about it gets the record with its dates", () => {
+  for (const q of ["Which seismometer has a timing error?", "Which instruments have a timing problem?",
+    "When did HYS14 have a timing error?", "Was the HYS14 clock wrong?"]) assert.ok(asksHys14Clock(q), q);
+  for (const q of ["What time is it at Axial?", "download HYS14 data", "How deep is HYS14?"]) assert.ok(!asksHys14Clock(q), q);
+  assert.match(hys14ClockRecord().text, /10 August 2022.*8 May 2025.*not the station's PREST/s);
 });
