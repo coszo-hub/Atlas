@@ -50,7 +50,7 @@ export function WatchKey({ bundle, onSensor }) {
       <div className="row muted"><WatchMark state="ok" />Recording<b className="mono">{counts.recording - counts.gaps - counts.diverted}</b></div>
       <p className="hint">{counts.watched} sensors watched; those recording normally are not highlighted.
         {live?.fetchedAt ? ` Checked live by Nereus: ${fmtTime(live.fetchedAt)} UTC (marked "checked live" where it changed the daily check).` : ""}
-        {report.axial200Hz === "Navy Diversion" ? " Axial catalog: 200 Hz data under Navy diversion." : ""}</p>
+        {report.axial200Hz === "Navy Diversion" ? " Axial catalog: no high rate (200 Hz) data." : ""}</p>
     </div>
   );
 }

@@ -16,13 +16,13 @@ export function sentence(s) {
   const last = s.lastData ? fmtUtc(s.lastData) : s.since ? fmtDay(s.since) : null;
   switch (s.state) {
     case "no_data": return ["Not recording", last ? `no data since ${last}.` : "no data in the last 24 hours."];
-    case "diverted": return ["Recording", "its high-rate data are held back by the Navy (Navy diversion)."];
+    case "diverted": return ["Recording", "its high-rate data are held back by the Navy (no high rate data)."];
     case "gaps": return ["Recording, with gaps", s.longestGapMin ? `the longest ${dur(s.longestGapMin)} (normal for it: up to ${dur(s.gap)}).` : "longer than normal for it."];
     default: return ["Recording normally", s.lastData ? `data through ${fmtUtc(s.lastData)}.` : ""];
   }
 }
 
-const DAILY_WORDS = { no_data: "Not recording", diverted: "Navy diversion", gaps: "Recording, with gaps", ok: "Recording normally" };
+const DAILY_WORDS = { no_data: "Not recording", diverted: "No high rate data", gaps: "Recording, with gaps", ok: "Recording normally" };
 
 // How and when the status was found: the daily check (when it ran, over the 24 hours before) or Nereus's live check
 // (when Nereus checked), with what the daily check had said.

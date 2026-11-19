@@ -8,7 +8,7 @@ import { WatchDot } from "../watch/WatchPanel.jsx";
 import { useWatch } from "../watch/WatchProvider.jsx";
 
 // A row's status in the Watcher's words where it grades the sensor, as the card says it.
-const WATCH_ROW = { no_data: "Not recording", diverted: "Navy diversion", gaps: "Recording, gaps", ok: "Recording" };
+const WATCH_ROW = { no_data: "Not recording", diverted: "No high rate data", gaps: "Recording, gaps", ok: "Recording" };
 
 // A row's status. Sensors Nereus does not track have no snapshot status ("Status unknown"); for those with an ERDDAP
 // dataset or QA/QC plots the gateway reports how recent their data are, as the sensor card does. Others make no request.

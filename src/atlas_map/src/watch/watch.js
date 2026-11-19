@@ -12,7 +12,7 @@ import { ATLAS_WORKER } from "../api/gateway.js";
 export const WATCH_LIVE_URL = import.meta.env.PROD ? `${ATLAS_WORKER}/v1/watch/live` : "/api/watch-live";
 export const PROBLEM = ["no_data", "diverted", "gaps"];   // worst first
 export const RECORDING = new Set(["ok", "gaps", "diverted"]);
-export const WATCH_LABEL = { no_data: "Not recording", diverted: "Navy diversion", gaps: "Gaps", ok: "Recording",
+export const WATCH_LABEL = { no_data: "Not recording", diverted: "No high rate data", gaps: "Gaps", ok: "Recording",
   unchecked: "Not checked", failed: "Check failed" };
 
 const getJson = async (url, signal) => {

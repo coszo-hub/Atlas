@@ -39,10 +39,10 @@ describe("the Watcher", () => {
     const key = screen.getByRole("group", { name: "Watcher" });
     expect(key).toHaveTextContent("Watcher · daily check Nov 15, 2026 UTC");
     expect(key).toHaveTextContent(/Not recording\s*2/);
-    expect(key).toHaveTextContent(/Navy diversion\s*1/);
+    expect(key).toHaveTextContent(/No high rate data\s*1/);
     expect(key).toHaveTextContent(/Gaps\s*1/);
     expect(key).toHaveTextContent("5 sensors watched");
-    expect(key).toHaveTextContent("200 Hz data under Navy diversion");
+    expect(key).toHaveTextContent("no high rate (200 Hz) data");
   });
   it("a colour's row lists its sensors, and a sensor in the list opens its card", async () => {
     mockFetch();
