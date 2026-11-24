@@ -6,6 +6,10 @@ import { MODELS, askAtlas, modelLabel } from "./askApi.js";
 import { parseAnswer } from "./answerText.js";
 import "./ask.css";
 
+// Links from the answer service (citations, sources) open only as http(s): a javascript: or data: URL in its data
+// would run in the page.
+export const safeHref = u => (typeof u === "string" && /^https?:\/\//i.test(u.trim()) ? u.trim() : undefined);
+
 const KEY = "atlas.chat.open";
 export const askStartsOpen = () => localStorage.getItem(KEY) !== "false";
 
@@ -187,7 +191,7 @@ function Entry({ e, shown, hl, activeN, tour, onShow, onHover, onSelect, onStep,
         onClick={() => live && !it.doc && onSelect(lead)}>{n}–{to}</button></sup>;
     }
     const it = byN.get(n), on = live && hl === n;
-    if (it.doc) return <sup key={i}><a className={`cite${on ? " on" : ""}`} style={{ "--c": DOC_COLOR }} href={it.url || undefined} target="_blank" rel="noreferrer"
+    if (it.doc) return <sup key={i}><a className={`cite${on ? " on" : ""}`} style={{ "--c": DOC_COLOR }} href={safeHref(it.url)} target="_blank" rel="noreferrer"
       aria-label={`Source ${n}: ${it.title}`} onMouseEnter={() => hover(n)} onMouseLeave={() => hover(null)}>{n}</a></sup>;
     return <sup key={i}><button className={`cite${on ? " on" : ""}`} style={{ "--c": it.color }} aria-label={`Source ${n}: ${it.label}`}
       onMouseEnter={() => hover(n)} onMouseLeave={() => hover(null)} onClick={() => live && onSelect(n)}>{n}</button></sup>;
@@ -243,7 +247,7 @@ function Entry({ e, shown, hl, activeN, tour, onShow, onHover, onSelect, onStep,
                 {ev.downloads.map(d => (
                   <li key={d.url} className={live && hl === d.n ? "on" : ""} onMouseEnter={() => hover(d.n)} onMouseLeave={() => hover(null)}>
                     <span className="mono">{d.n}</span>
-                    <span><a href={d.url} target="_blank" rel="noreferrer">{d.title} ↗</a><span className="url mono">{d.url.replace(/^https?:\/\//, "")}</span></span>
+                    <span><a href={safeHref(d.url)} target="_blank" rel="noreferrer">{d.title} ↗</a><span className="url mono">{d.url.replace(/^https?:\/\//, "")}</span></span>
                   </li>
                 ))}
               </ul>
@@ -279,7 +283,7 @@ function Entry({ e, shown, hl, activeN, tour, onShow, onHover, onSelect, onStep,
                 {ev.documents.map(d => (
                   <li key={d.n} className={live && hl === d.n ? "on" : ""}>
                     <span className="mono">{d.n}</span>
-                    {d.url ? <a href={d.url} target="_blank" rel="noreferrer" title={d.quote ? d.excerpt : undefined}>{d.title} ↗</a> : <span>{d.title}</span>}
+                    {safeHref(d.url) ? <a href={safeHref(d.url)} target="_blank" rel="noreferrer" title={d.quote ? d.excerpt : undefined}>{d.title} ↗</a> : <span>{d.title}</span>}
                   </li>
                 ))}
               </ul>
