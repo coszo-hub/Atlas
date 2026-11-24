@@ -213,6 +213,13 @@ class RawdataTests(unittest.TestCase):
         check.shared_diversion(rows)
         self.assertEqual([r["state"] for r in rows], ["diverted", "diverted", "no_data"])
         self.assertIn("no files since 2026-11-14 07:40 UTC", rows[1]["detail"])
+        # Files back by the window's end (the diversion comes and goes): the hours missing, and that they are back.
+        back = [{"method": "earthscope", "state": "diverted"},
+                {"method": "rawdata", "state": "gaps", "coverage": 0.472, "lastData": "2026-11-23T09:12:00Z"}]
+        check.shared_diversion(back, datetime(2026, 11, 23, 9, 12, tzinfo=timezone.utc).timestamp())
+        self.assertEqual(back[1]["state"], "diverted")
+        self.assertIn("missing for about 13 of the 24 hours", back[1]["detail"])
+        self.assertIn("files again by the check's end", back[1]["detail"])
         alone = [{"method": "earthscope", "state": "ok"}, {"method": "rawdata", "state": "no_data"}]
         check.shared_diversion(alone)
         self.assertEqual(alone[1]["state"], "no_data")

@@ -82,6 +82,21 @@ describe("the Watcher", () => {
   });
 });
 
+describe("a diverted sensor's sentence", () => {
+  it("says how many hours the high-rate data were missing and whether they were back by the check's end", async () => {
+    const { sentence } = await import("./SensorStatus.jsx");
+    const report = { from: "2026-11-22T09:12:00Z", to: "2026-11-23T09:12:00Z" };
+    const seis = missing => ({ state: "diverted", method: "earthscope", highRate: { channel: "HHZ", hoursProbed: 24, hoursMissing: missing } });
+    expect(sentence(seis([2, 3, 4, 5, 6, 14, 15, 16, 17, 18, 19, 20, 21]), report)[1])
+      .toBe("no high rate (200 Hz) data for 13 of the 24 hours, held back by the Navy; back by Nov 23, 2026, 07:42 UTC.");
+    expect(sentence(seis([20, 21, 22, 23]), report)[1]).toBe("no high rate (200 Hz) data for 4 of the 24 hours, held back by the Navy, and still missing at the check's end.");
+    const hyd = { state: "diverted", method: "rawdata", coverage: 0.472, lastData: "2026-11-23T09:12:00Z" };
+    expect(sentence(hyd, report)[1]).toBe("no high rate files for about 13 of the 24 hours, held back by the Navy; files again by the check's end.");
+    expect(sentence({ ...hyd, lastData: "2026-11-23T01:00:00Z" }, report)[1]).toBe("no high rate files since Nov 23, 2026, 01:00 UTC, held back by the Navy.");
+    expect(sentence({ state: "diverted" }, report)[1]).toBe("its high-rate data were held back by the Navy (no high rate data).");
+  });
+});
+
 describe("which check a status is from", () => {
   it("the daily check, with when it ran; or Nereus's live check, with when, and what the daily check said", async () => {
     const { checkedLine } = await import("./SensorStatus.jsx");
