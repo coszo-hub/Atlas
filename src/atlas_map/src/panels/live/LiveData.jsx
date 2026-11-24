@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { fmtUtc } from "../../data/format.js";
+import { fmtUtc, safeHref } from "../../data/format.js";
 import FileBrowser from "./FileBrowser.jsx";
 import OsuPlots from "./OsuPlots.jsx";
 import PlotGallery from "./PlotGallery.jsx";
@@ -31,7 +31,7 @@ export default function LiveData({ sensor }) {
         {qaqc ? " Its recent data are in the RCA QA/QC plots below." : " Its recent data are not on ERDDAP; see Get this data for OOI's other routes."}</p>}
       {(erddap || es) && qaqc && (stale ? <PlotGallery refdes={plotsRef} /> : <Lazy summary="Recent QA/QC plots">{() => <PlotGallery refdes={plotsRef} />}</Lazy>)}
       {osu && <Lazy summary="OSU Axial monitoring plots">{() => <OsuPlots route={osu} />}</Lazy>}
-      {piLink ? <p className="pi-link"><a href={piLink.url} target="_blank" rel="noreferrer">Data files on the PI data portal ↗</a></p>
+      {piLink ? <p className="pi-link"><a href={safeHref(piLink.url)} target="_blank" rel="noreferrer">Data files on the PI data portal ↗</a></p>
         : pi.map(r => <FileBrowser key={r.endpointId ?? r.url} route={r} />)}
     </section>
   );

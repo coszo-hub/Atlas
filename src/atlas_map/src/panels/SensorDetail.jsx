@@ -1,7 +1,7 @@
 import Glyph from "../ui/Glyph.jsx";
 import GetThisData from "./GetThisData.jsx";
 import LiveData from "./live/LiveData.jsx";
-import { fmtDepth, fmtRange } from "../data/format.js";
+import { fmtDepth, fmtRange, safeHref } from "../data/format.js";
 import SensorStatus from "../watch/SensorStatus.jsx";
 
 // `backLabel` names where the back control returns (a site, or the unplaced list); it defaults to the sensor's site.
@@ -23,7 +23,7 @@ export default function SensorDetail({ sensor, bundle, onBack, backLabel }) {
       <GetThisData sensor={sensor} />
       {(sensor.sources.length > 0 || sensor.corrections.length > 0) && (
         <details className="sources"><summary>Sources ({sensor.sources.length}){sensor.corrections.length ? ` · ${sensor.corrections.length} correction${sensor.corrections.length > 1 ? "s" : ""}` : ""}</summary>
-          {sensor.sources.map(u => <a key={u} href={u} target="_blank" rel="noreferrer">{u}</a>)}
+          {sensor.sources.map(u => <a key={u} href={safeHref(u)} target="_blank" rel="noreferrer">{u}</a>)}
           {sensor.corrections.map(c => <p key={c} className="correction">Corrected in the atlas: {c}</p>)}
         </details>
       )}

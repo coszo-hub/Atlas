@@ -2,6 +2,7 @@ import { useState } from "react";
 import { files } from "../../api/gateway.js";
 import Failure from "./Failure.jsx";
 import { useLive } from "./useLive.js";
+import { safeHref } from "../../data/format.js";
 
 export default function FileBrowser({ route }) {
   const [path, setPath] = useState("");
@@ -15,7 +16,7 @@ export default function FileBrowser({ route }) {
       {f.state === "ok" && (<ul>{f.data.entries.map(e => (
         <li key={e.path}>{e.kind === "directory"
           ? <button onClick={() => setPath(e.path)}>{e.name}/</button>
-          : <a href={e.url} target="_blank" rel="noreferrer">{e.name}</a>}</li>))}
+          : <a href={safeHref(e.url)} target="_blank" rel="noreferrer">{e.name}</a>}</li>))}
         {/* An upstream message already explains the truncation; do not add a second, contradicting line. */}
         {f.data.message ? <li className="muted">{f.data.message}</li> : f.data.truncated && <li className="muted">Showing the newest 200 entries.</li>}</ul>)}
     </div>

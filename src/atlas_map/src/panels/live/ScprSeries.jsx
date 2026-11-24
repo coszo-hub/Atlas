@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { fmtDate } from "../../data/format.js";
+import { fmtDate, safeHref } from "../../data/format.js";
 import Chart from "./Chart.jsx";
 import Failure from "./Failure.jsx";
 import { fetchScpr, MEASURES, RANGES, scprLines } from "./scpr.js";
@@ -41,7 +41,7 @@ export default function ScprSeries({ route }) {
         {lines.count.toLocaleString("en-US")} hourly means to {fmtDate(t[t.length - 1])}
         {lines.lastValueAt && lines.lastValueAt < t[t.length - 1] ? `, ${lines.measure.label.toLowerCase()} to ${fmtDate(lines.lastValueAt)}` : ""}
         {generated ? ` · file regenerated ${fmtDate(generated)}` : ""} · drag to zoom, double-click to reset ·{" "}
-        <a href={route.url} target="_blank" rel="noreferrer">CSV on GitHub</a>
+        <a href={safeHref(route.url)} target="_blank" rel="noreferrer">CSV on GitHub</a>
       </p>
       <p className="chart-foot">
         {measure === "uplift" ? "Uplift is relative to the mean of 6 July to 4 August 2018, with tides filtered out; ocean pressure changes are not removed. " : ""}

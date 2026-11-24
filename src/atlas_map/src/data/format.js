@@ -22,3 +22,7 @@ export const fmtDate = iso => {
 };
 // An archive delay or data age in minutes: "83 min", "2 h 5 min".
 export const fmtMinutes = m => (m < 90 ? `${Math.max(0, Math.round(m))} min` : `${Math.floor(m / 60)} h${Math.round(m % 60) ? ` ${Math.round(m % 60)} min` : ""}`);
+
+// A link built from data (the answer service's citations, the gateway's file lists and downloads, the catalog's
+// sources) opens only as http(s): a javascript: or data: URL there would run in the page.
+export const safeHref = u => (typeof u === "string" && /^https?:\/\//i.test(u.trim()) ? u.trim() : undefined);

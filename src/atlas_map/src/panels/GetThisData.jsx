@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { snippetFor } from "./snippets.js";
+import { safeHref } from "../data/format.js";
 
 export default function GetThisData({ sensor }) {
   const [copied, setCopied] = useState(null);
@@ -10,7 +11,7 @@ export default function GetThisData({ sensor }) {
         const snip = snippetFor(a, sensor);
         return (
           <div key={i} className="route">
-            <a href={a.url} target="_blank" rel="noreferrer">{a.label}</a>
+            <a href={safeHref(a.url)} target="_blank" rel="noreferrer">{a.label}</a>
             <p>{a.how}</p>
             {snip && (<details className="snippet"><summary className="snip-head"><span>{snip.label}</span>
               <button onClick={e => { e.preventDefault(); navigator.clipboard?.writeText(snip.code); setCopied(i); }}>{copied === i ? "Copied" : "Copy"}</button></summary>

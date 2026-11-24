@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { safeHref } from "../../data/format.js";
 
 // Oregon State University's Axial plots of a BOTPT or seafloor CTD. The bundle lists the figures (OSU keeps fixed file
 // names); the images load straight from OSU, which redraws them every 15 minutes, so the URL changes each 15 minutes.
@@ -25,7 +26,7 @@ export default function OsuPlots({ route }) {
           : <img src={src} alt={fig.caption ?? `${fig.group}, ${fig.span}`} loading="lazy" onError={() => setFailed(x => ({ ...x, [src]: true }))} />}
         <figcaption>{fig.caption ?? `${fig.group}, ${fig.span}.`}</figcaption>
       </figure>
-      <p className="chart-foot">Plots by Oregon State University (Bill Chadwick, Andy Lau), from <a href={route.url} target="_blank" rel="noreferrer">{route.url.replace(/^https:\/\//, "")}</a>. Redrawn every 15 minutes, spans past a week daily; the data are not quality-checked.</p>
+      <p className="chart-foot">Plots by Oregon State University (Bill Chadwick, Andy Lau), from <a href={safeHref(route.url)} target="_blank" rel="noreferrer">{route.url.replace(/^https:\/\//, "")}</a>. Redrawn every 15 minutes, spans past a week daily; the data are not quality-checked.</p>
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { series, variables } from "../../api/gateway.js";
-import { fmtUtc } from "../../data/format.js";
+import { fmtUtc, safeHref } from "../../data/format.js";
 import Chart from "./Chart.jsx";
 import Failure from "./Failure.jsx";
 import { defaultMeasurement } from "./measurement.js";
@@ -57,7 +57,7 @@ export default function SeriesView({ refdes, onCoverage }) {
       {data.state === "error" && <Failure error={data.error} retry={data.retry} />}
       {data.state === "ok" && (data.data.points.length
         ? (<><Chart points={data.data.points} unit={data.data.units} label={meta?.longName ?? chosen} />
-            <p className="chart-foot mono">{data.data.rawCount.toLocaleString("en-US")} readings{data.data.rawCount > data.data.points.length ? `, shown as ${data.data.points.length.toLocaleString("en-US")}` : ""} · drag to zoom, double-click to reset · <a href={data.data.downloadUrl} target="_blank" rel="noreferrer">Download this range (CSV)</a></p></>)
+            <p className="chart-foot mono">{data.data.rawCount.toLocaleString("en-US")} readings{data.data.rawCount > data.data.points.length ? `, shown as ${data.data.points.length.toLocaleString("en-US")}` : ""} · drag to zoom, double-click to reset · <a href={safeHref(data.data.downloadUrl)} target="_blank" rel="noreferrer">Download this range (CSV)</a></p></>)
         : <p className="series-empty">No readings {range === "custom" ? "in this range" : `in the last ${RANGE_WORDS[range]}`}.
             {data.data.latest ? ` The newest ${meta?.longName ?? chosen} reading is from ${fmtUtc(data.data.latest)}.`
               : vars.data?.coverage?.end ? ` The data run to ${fmtUtc(vars.data.coverage.end)}.` : ""}</p>)}

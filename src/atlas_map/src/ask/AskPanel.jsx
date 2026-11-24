@@ -5,10 +5,8 @@ import { MinButton } from "../ui/Minimize.jsx";
 import { MODELS, askAtlas, modelLabel } from "./askApi.js";
 import { parseAnswer } from "./answerText.js";
 import "./ask.css";
+import { safeHref } from "../data/format.js";
 
-// Links from the answer service (citations, sources) open only as http(s): a javascript: or data: URL in its data
-// would run in the page.
-export const safeHref = u => (typeof u === "string" && /^https?:\/\//i.test(u.trim()) ? u.trim() : undefined);
 
 const KEY = "atlas.chat.open";
 export const askStartsOpen = () => localStorage.getItem(KEY) !== "false";
