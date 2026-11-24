@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { nereusSummary, NEREUS_HELM_QUERY, isWatchQuestion, currentState, watchHit, watchSensorHit, highRateLive, HIGH_RATE_PROBES } from "../src/watch.js";
+import { nereusSummary, NEREUS_HELM_QUERY, isWatchQuestion, currentState, watchHit, watchSensorHit, highRateLive, highRateFor, HIGH_RATE_PROBES } from "../src/watch.js";
 import { liveStatusHit } from "../src/helpers.js";
 
 test("the Watcher's live layer: each instrument's operational status and its data check, else its file check", () => {
@@ -50,7 +50,7 @@ test("the Watcher report as evidence: Nereus's live status over the day's report
   assert.match(hit.text, /5 sensors watched: 2 recording \(0 normally, 1 with gaps longer than normal, 1 under the Navy's diversion of their high-rate data\), 2 not recording, 1 not checked/);
   assert.match(hit.text, /- Oregon Offshore Cabled Shallow Profiler Mooring CTD \(CE04OSPS-SF01B-2A-CTDPFA107\), since 2026-08-03; Nereus lists it as offline/);
   assert.match(hit.text, /- Oregon Slope Base Seafloor CTD \(RS01SLBS-LJ01A-12-CTDPFB101\), since 2026-11-15; checked live by Nereus at 2026-11-16 18:55 UTC: Nereus finds no data now; the last was 2026-11-15 00:00 UTC/);
-  assert.match(hit.text, /Navy diversion \(the high-rate data held back: .*?\): Southern Hydrate Ridge Summit Seismic Station HYS14 \(OO\.HYS14\)/);
+  assert.match(hit.text, /Navy diversion, by the daily check \(the high-rate data held back: .*?\): Southern Hydrate Ridge Summit Seismic Station HYS14 \(OO\.HYS14\)/);
   assert.match(hit.text, /- Oregon Slope Base Seafloor Broadband Hydrophone \(RS01SLBS-LJ01A-09-HYDBBA102\): a 780-minute gap/);
   assert.match(hit.text, /catalog page lists its 200 Hz waveform data as under Navy diversion\./);
   // anything else in the field is not passed on
@@ -120,4 +120,20 @@ test("the live high-rate probes: every EarthScope and raw-data sensor the daily 
   } finally {
     globalThis.fetch = realFetch;
   }
+});
+
+test("Ask Atlas's own high-rate check: only the diverted sensors it needs, one probe a station", async () => {
+  const rows = [{ id: "EARTHSCOPE-OO-AXBA1", state: "diverted" }, { id: "RS03AXBS-MJ03A-05-HYDLFA301", state: "diverted" },
+    { id: "EARTHSCOPE-OO-AXCC2", state: "ok" }, { id: "RS01SLBS-LJ01A-09-HYDBBA102", state: "diverted" }];
+  const asked = [];
+  const out = await highRateFor(rows, 0, async (now, probes) => {
+    asked.push(...probes.map((p) => p.id));
+    return { checkedAt: "x", sensors: Object.fromEntries(probes.map((p) => [p.id, { arriving: true, source: p.kind === "earthscope" ? "EarthScope" : "OOI raw data server" }])) };
+  });
+  // AXBA1's seismometer and its low-frequency hydrophone share one probe (whichever the watchlist lists first).
+  assert.equal(asked.length, 2);
+  assert.ok(asked.includes("RS01SLBS-LJ01A-09-HYDBBA102"));
+  assert.equal(asked.filter((id) => id === "EARTHSCOPE-OO-AXBA1" || id === "RS03AXBS-MJ03A-05-HYDLFA301").length, 1);
+  assert.deepEqual(Object.keys(out.sensors).sort(), ["EARTHSCOPE-OO-AXBA1", "RS01SLBS-LJ01A-09-HYDBBA102", "RS03AXBS-MJ03A-05-HYDLFA301"].sort());
+  assert.equal(await highRateFor([{ id: "EARTHSCOPE-OO-AXCC2", state: "ok" }], 0, async () => assert.fail("no probe")), null);
 });

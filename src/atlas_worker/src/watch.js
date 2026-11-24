@@ -185,29 +185,61 @@ export function watchHit(report, live, now = Date.now()) {
   const of = (state) => rows.filter((r) => r.state === state);
   const id = (r) => r.refdes || r.id.replace(/^EARTHSCOPE-OO-/, "OO.");
   const words = (st) => (st ? st.toLowerCase().replaceAll("_", " ") : "");
+  const back = rows.filter((r) => r.dailyState === "diverted" && r.state === "ok");
   const down = of("no_data"), diverted = of("diverted"), gaps = of("gaps"), unchecked = of("unchecked").length + of("failed").length;
   const recording = rows.length - down.length - unchecked;
   const lines = [
     `Watcher report for ${span}: each watched sensor graded from Nereus's hourly data checks, OOI ERDDAP, EarthScope, OOI's raw data server and the PI data portal${live?.fetchedAt ? `, with Nereus's live status at ${live.fetchedAt.slice(0, 16).replace("T", " ")} UTC laid over it` : ""}.`,
     `${rows.length} sensors watched: ${recording} recording (${recording - gaps.length - diverted.length} normally, ${gaps.length} with gaps longer than normal, ${diverted.length} under the Navy's diversion of their high-rate data), ${down.length} not recording, ${unchecked} not checked (no public data check). Temporary, campaign, planned and not-deployed sensors are not watched.`,
     down.length ? `Not recording (no sample for 24 hours or more):\n${down.map((r) => `- ${r.name} (${id(r)}), since ${String(r.since || "").slice(0, 10)}${r.nereusStatus && r.nereusStatus !== "OPERATIONAL" ? `; Nereus lists it as ${words(r.nereusStatus)}` : ""}${r.live ? `; checked live by ${r.liveBy || "Nereus"} at ${at(r.liveAt)} UTC: ${r.detail}` : ""}${r.note?.title ? `; the operators' open note: "${r.note.title}"` : ""}`).join("\n")}` : "No watched sensor is without data.",
-    diverted.length ? `Navy diversion (the high-rate data held back: a seismometer's or low-frequency hydrophone's 8 Hz data reaching EarthScope without its 200 Hz; a broadband hydrophone without its files on the raw data server since they stopped together): ${diverted.map((r) => `${r.name} (${id(r)})`).join("; ")}.` : "",
-    rows.some((r) => r.dailyState === "diverted" && r.state === "ok")
-      ? `High-rate data back now (a live check at ${at(live.highRate.checkedAt)} UTC found them arriving, though the daily check found them held back by the Navy for part of its 24 hours): ${rows.filter((r) => r.dailyState === "diverted" && r.state === "ok").map((r) => `${r.name} (${id(r)})`).join("; ")}.` : "",
+    diverted.length ? `${live?.highRate ? "Under the Navy's diversion now (a live check found no high-rate data)" : "Navy diversion, by the daily check"} (the high-rate data held back: a seismometer's or low-frequency hydrophone's 8 Hz data reaching EarthScope without its 200 Hz; a broadband hydrophone without its files on the raw data server since they stopped together): ${diverted.map((r) => `${r.name} (${id(r)})`).join("; ")}.` : "",
+    // The live check answers "now": said first and plainly, as Gemma, given the daily finding beside it, answered "yes,
+    // under Navy diversion, though high-rate data is now arriving".
+    back.length
+      ? `Not under the Navy's diversion now: a live check at ${at(live.highRate.checkedAt)} UTC found the high-rate data arriving (EarthScope's 200 Hz data; the broadband hydrophones' files) for ${back.length === rows.filter((r) => r.dailyState === "diverted" || r.state === "diverted").length ? "every sensor" : `${back.length} sensors`} the daily check had found held back for part of its 24 hours: ${back.map((r) => `${r.name} (${id(r)})`).join("; ")}.` : "",
     gaps.length ? `Recording with gaps (samples in the 24 hours, but a gap longer than normal):\n${gaps.map((r) => `- ${r.name} (${id(r)})${r.detail ? `: ${r.detail}` : r.longestGapMin ? `: a ${r.longestGapMin}-minute gap` : ""}`).join("\n")}` : "",
     // The report keeps one of two fixed values for the page's line (check.py, axial_200hz), never its text.
-    report.axial200Hz === "Navy Diversion" ? "The Axial Seamount earthquake catalog page lists its 200 Hz waveform data as under Navy diversion."
+    report.axial200Hz === "Navy Diversion"
+      ? (back.length && !diverted.length ? "The Axial Seamount earthquake catalog page's status line still names a Navy diversion of its 200 Hz waveform data; it is a standing note, and the live check finds the 200 Hz data arriving now."
+        : "The Axial Seamount earthquake catalog page lists its 200 Hz waveform data as under Navy diversion.")
       : report.axial200Hz === "No diversion stated" ? "The Axial Seamount earthquake catalog page does not list its 200 Hz waveform data as under Navy diversion." : "",
   ].filter(Boolean);
   return { chunk_id: `WATCHER-${report.day}`, collection_id: "watcher", title: `Watcher report: sensors not recording (${report.day})`,
     text: lines.join("\n"), citations: [{ source_id: "WATCHER", title: "RCA Atlas Watcher daily report", url: WATCH_REPORT_URL }] };
 }
 
-async function loadWatch(ctx) {
+// Ask Atlas's live high-rate check: the map's from the cache, else a check of only the sensors the answer needs that the
+// report has as diverted (asked "is AXAS1 under Navy diversion right now?" with the cache gone, Gemma read the day-old
+// report and said yes, with AXAS1's 200 Hz data arriving). EarthScope sensors on one station take one probe: the
+// diversion holds a station's channels together. Not cached: it covers only those sensors.
+export async function highRateFor(rows, now = Date.now(), probe = highRateLive) {
+  const diverted = new Set(rows.filter((r) => r.state === "diverted").map((r) => r.id));
+  const wanted = HIGH_RATE_PROBES.filter((p) => diverted.has(p.id));
+  const byStation = new Map();
+  const probes = wanted.filter((p) => {
+    if (p.kind !== "earthscope") return true;
+    const first = byStation.get(p.station);
+    if (first) return false;
+    byStation.set(p.station, p.id);
+    return true;
+  });
+  if (!probes.length) return null;
+  const out = await probe(now, probes);
+  for (const p of wanted) {
+    const shared = p.kind === "earthscope" && out.sensors[byStation.get(p.station)];
+    if (!out.sensors[p.id] && shared) out.sensors[p.id] = shared;
+  }
+  return out;
+}
+
+async function loadWatch(ctx, pick = (rows) => rows) {
   const report = await fetch(WATCH_REPORT_URL, { signal: AbortSignal.timeout(15_000) }).then((r) => (r.ok ? r.json() : null));
   if (!report?.sensors) return null;
   const live = await nereusLive(ctx).catch(() => null);
-  return { report, live: live && await withHighRate(live, ctx, false) };
+  if (!live) return { report, live };
+  const cached = await highRateCached(ctx, false).catch(() => null);
+  const highRate = cached || await highRateFor(pick(report.sensors)).catch(() => null);
+  return { report, live: highRate ? { ...live, highRate } : live };
 }
 
 export async function watchRecords(ctx) {
@@ -230,12 +262,16 @@ export function watchSensorHit(report, live, row, now = Date.now()) {
   const s = { ...row, ...currentState(row, live, now, report.from || report.day) };
   const span = report.to && !report.to.endsWith("T00:00:00Z") ? `the 24 hours to ${at(report.to)} UTC` : `${report.day} (UTC)`;
   const id = row.refdes || row.id.replace(/^EARTHSCOPE-OO-/, "OO.");
-  const parts = [s.live
+  const parts = [s.live && row.state === "diverted"
+    ? (s.state === "ok"
+      ? `${row.name} (${id}) is not under the Navy's diversion now: a live check by ${s.liveBy} at ${at(s.liveAt)} UTC found its ${s.liveBy === "EarthScope" ? "200 Hz data" : "high-rate files"} arriving, and it is recording normally. (The daily check of ${span} had found its high-rate data held back for part of those hours.)`
+      : `${row.name} (${id}) is under the Navy's diversion now: a live check by ${s.liveBy} at ${at(s.liveAt)} UTC found no ${s.liveBy === "EarthScope" ? "200 Hz data" : "high-rate files"}, as the daily check of ${span} had.`)
+    : s.live
     ? `${row.name} (${id}) is ${WORDS[s.state] || s.state}, checked live by ${s.liveBy || "Nereus"} at ${at(s.liveAt)} UTC; the daily check of ${span} found it ${WORDS[row.state] || row.state}, from ${row.source || row.method}.`
     : `${row.name} (${id}) is ${WORDS[s.state] || s.state}, by the daily check of ${span} (run ${at(report.generatedAt || report.to)} UTC), from ${row.source || row.method}.`];
   if (s.state === "no_data") parts.push(s.lastData || row.lastData ? `Its last sample: ${at(s.lastData || row.lastData)} UTC.` : `No sample since ${s.since}.`);
   if (s.state === "gaps" && row.longestGapMin) parts.push(`Its longest gap: ${row.longestGapMin} minutes (normal for it: ${row.gap}).`);
-  if (s.detail) parts.push(`${s.detail}.`);
+  if (s.detail && !(s.live && row.state === "diverted")) parts.push(`${s.detail}.`);
   if (row.nereusStatus && row.nereusStatus !== "OPERATIONAL") parts.push(`Nereus lists its operational status as ${row.nereusStatus.toLowerCase().replaceAll("_", " ")}.`);
   if (row.erddap && row.agree === false) parts.push(`OOI ERDDAP found it ${WORDS[row.erddap.state] || row.erddap.state}.`);
   // The operators' open note in Nereus, quoted as written (plain text, cut to 600 characters by the daily check).
@@ -249,9 +285,9 @@ export async function watchSensorRecords(liveHits, ctx) {
   const ids = new Set((liveHits || []).map((h) => String(h.chunk_id || "").replace(/^LIVE-/, "")).filter(Boolean));
   if (!ids.size) return [];
   try {
-    const w = await loadWatch(ctx);
-    if (!w) return [];
     const key = (row) => [row.refdes, row.id, row.id.replace(/^EARTHSCOPE-OO-/, "OO.")];
+    const w = await loadWatch(ctx, (rows) => rows.filter((row) => key(row).some((k) => k && ids.has(k))));
+    if (!w) return [];
     return w.report.sensors.filter((row) => key(row).some((k) => k && ids.has(k))).map((row) => watchSensorHit(w.report, w.live, row));
   } catch (error) {
     console.error("watcher rows failed", error instanceof Error ? error.message : "unknown");
