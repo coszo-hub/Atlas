@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { nereusSummary, NEREUS_HELM_QUERY, isWatchQuestion, currentState, watchHit, watchSensorHit } from "../src/watch.js";
+import { nereusSummary, NEREUS_HELM_QUERY, isWatchQuestion, currentState, watchHit, watchSensorHit, highRateLive, HIGH_RATE_PROBES } from "../src/watch.js";
 import { liveStatusHit } from "../src/helpers.js";
 
 test("the Watcher's live layer: each instrument's operational status and its data check, else its file check", () => {
@@ -82,4 +82,42 @@ test("a status question about one instrument gets its Watcher row: what its data
   assert.ok(isWatchQuestion("is anything broken at Axial?"));
   assert.ok(isWatchQuestion("any outages today?"));
   assert.ok(!isWatchQuestion("Is the Central Caldera BOTPT working?"));   // one instrument: the live check, with its Watcher row
+});
+
+test("the live high-rate check outweighs the daily report's diversion, both ways", () => {
+  const row = { id: "EARTHSCOPE-OO-AXAS1", refdes: null, state: "diverted", since: "2026-11-15", method: "earthscope" };
+  const at = "2026-11-24T05:10:00.000Z";
+  const back = currentState(row, { highRate: { checkedAt: at, sensors: { [row.id]: { arriving: true, source: "EarthScope" } } } });
+  assert.equal(back.state, "ok");
+  assert.equal(back.dailyState, "diverted");
+  assert.equal(back.liveBy, "EarthScope");
+  assert.match(back.detail, /200 Hz data arriving now \(EarthScope, live check 2026-11-24 05:10 UTC\)/);
+  const still = currentState(row, { highRate: { checkedAt: at, sensors: { [row.id]: { arriving: false, source: "EarthScope" } } } });
+  assert.equal(still.state, "diverted");
+  assert.match(still.detail, /no 200 Hz data now either/);
+  assert.equal(currentState(row, { highRate: { checkedAt: at, sensors: {} } }).state, "diverted");
+  const hydbb = { id: "RS01SLBS-LJ01A-09-HYDBBA102", refdes: "RS01SLBS-LJ01A-09-HYDBBA102", state: "diverted", method: "rawdata" };
+  assert.equal(currentState(hydbb, { instruments: {}, highRate: { checkedAt: at, sensors: { [hydbb.id]: { arriving: true, source: "OOI raw data server" } } } }).state, "ok");
+});
+
+test("the live high-rate probes: every EarthScope and raw-data sensor the daily check watches; a failed probe says nothing", async () => {
+  assert.ok(HIGH_RATE_PROBES.some((p) => p.id === "EARTHSCOPE-OO-AXAS1" && p.station === "AXAS1"));
+  assert.ok(HIGH_RATE_PROBES.some((p) => p.kind === "rawdata" && p.path));
+  const now = Date.parse("2026-11-24T05:10:00Z");
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    if (String(url).includes("sta=AXAS1")) return new Response(new Uint8Array(512), { status: 200 });
+    if (String(url).includes("sta=AXCC1")) return new Response("", { status: 404 });
+    if (String(url).includes("/2026/11/24/")) return new Response('<a href="X_2026-11-24T04:55:00.000000Z.mseed">', { status: 200 });
+    return new Response("", { status: 503 });
+  };
+  try {
+    const out = await highRateLive(now, [
+      { id: "A", kind: "earthscope", network: "OO", station: "AXAS1" }, { id: "C", kind: "earthscope", network: "OO", station: "AXCC1" },
+      { id: "H", kind: "rawdata", path: "X" }, { id: "F", kind: "earthscope", network: "OO", station: "HYS14" },
+    ]);
+    assert.deepEqual(out.sensors, { A: { arriving: true, source: "EarthScope" }, C: { arriving: false, source: "EarthScope" }, H: { arriving: true, source: "OOI raw data server" } });
+  } finally {
+    globalThis.fetch = realFetch;
+  }
 });

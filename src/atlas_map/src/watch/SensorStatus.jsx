@@ -42,7 +42,8 @@ export function sentence(s, report) {
     case "no_data": return ["Not recording", last ? `no data since ${last}.` : "no data in the last 24 hours."];
     case "diverted": return ["Recording", diverted(s, report)];
     case "gaps": return ["Recording, with gaps", s.longestGapMin ? `the longest ${dur(s.longestGapMin)} (normal for it: up to ${dur(s.gap)}).` : "longer than normal for it."];
-    default: return ["Recording normally", s.lastData ? `data through ${fmtUtc(s.lastData)}.` : ""];
+    // Cleared by a live check: what it found, not the day's last data time.
+    default: return ["Recording normally", s.day === false && s.detail ? `${s.detail}.` : s.lastData ? `data through ${fmtUtc(s.lastData)}.` : ""];
   }
 }
 
@@ -53,7 +54,7 @@ const DAILY_WORDS = { no_data: "Not recording", diverted: "No high rate data", g
 export function checkedLine(s, report) {
   const t = report.generatedAt || report.to, daily = t ? fmtUtc(t) : reportSpan(report);
   if (s.day !== false) return `Daily check: ${daily} (the 24 h before) · from ${s.source || s.method}`;
-  return `Checked live: ${s.liveAt ? fmtUtc(s.liveAt) : "now"} · by Nereus (daily check, ${daily}: ${DAILY_WORDS[s.dailyState] || s.dailyState})`;
+  return `Checked live: ${s.liveAt ? fmtUtc(s.liveAt) : "now"} · by ${s.liveBy || "Nereus"} (daily check, ${daily}: ${DAILY_WORDS[s.dailyState] || s.dailyState})`;
 }
 
 export default function SensorStatus({ sensor, manifest }) {
@@ -65,7 +66,8 @@ export default function SensorStatus({ sensor, manifest }) {
   return (
     <section className="sensor-status">
       <p className="state"><WatchMark state={s.state} /><b>{head}</b>{rest ? `: ${rest}` : ""}</p>
-      {s.detail && s.state !== "diverted" && <p className="hint">{s.detail}.</p>}
+      {s.detail && s.state !== "diverted" && !(s.day === false && s.state === "ok") && <p className="hint">{s.detail}.</p>}
+      {s.liveNote && <p className="hint">{s.liveNote}, {fmtUtc(s.liveAt)}.</p>}
       {s.note ? (
         <details className="note">
           <summary>Operators' note, {fmtDay(s.note.startedAt)}: {s.note.title}{word ? ` · Nereus lists it as ${word}` : ""}</summary>

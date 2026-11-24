@@ -34,6 +34,16 @@ const DAY_MIN = 1440;
 export function currentState(row, live, now = Date.now(), from = null) {
   const nereus = row.refdes && live?.instruments?.[row.refdes];
   const base = { state: row.state, since: row.since, detail: row.detail || null, day: true };
+  // The Navy's diversion comes and goes (22-23 Nov 2026: off about 7 hours, on 7 to 10), so the Worker's live high-rate
+  // check (EarthScope's 200 Hz data six minutes ago; a broadband hydrophone's raw file in the last 30 minutes)
+  // outweighs the daily report's "diverted", both ways.
+  const hr = row.state === "diverted" && live?.highRate?.sensors?.[row.id];
+  if (hr) {
+    const what = hr.source === "EarthScope" ? "200 Hz data" : "high-rate files", liveAt = live.highRate.checkedAt;
+    return hr.arriving
+      ? { state: "ok", since: null, detail: `${what} arriving now`, day: false, liveAt, liveBy: hr.source, dailyState: row.state }
+      : { ...base, liveNote: `No ${what} now either (live check, ${hr.source})`, liveAt, liveBy: hr.source };
+  }
   if (!nereus || !nereus.check || nereus.check === "UNMONITORED" || row.state === "diverted") return base;
   if (nereus.check === "BAD") {
     let stopped = row.lastData ? Date.parse(row.lastData) : nereus.delayMin != null ? now - nereus.delayMin * 60_000 : null;

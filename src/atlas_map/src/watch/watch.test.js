@@ -49,3 +49,17 @@ describe("sites and counts", () => {
     expect(watchCounts(states)).toEqual({ recording: 3, no_data: 1, diverted: 1, gaps: 1, watched: 5 });
   });
 });
+
+describe("the live high-rate check", () => {
+  const row = { id: "EARTHSCOPE-OO-AXAS1", refdes: null, state: "diverted", since: "2026-11-15", method: "earthscope" };
+  const live = arriving => ({ instruments: {}, highRate: { checkedAt: "2026-11-24T05:10:00Z", sensors: { [row.id]: { arriving, source: "EarthScope" } } } });
+  it("clears the daily report's diversion when the 200 Hz data are arriving now", () => {
+    expect(currentState(row, live(true))).toMatchObject({ state: "ok", day: false, liveBy: "EarthScope", dailyState: "diverted", detail: "200 Hz data arriving now" });
+  });
+  it("keeps it, with a note, when they are not", () => {
+    expect(currentState(row, live(false))).toMatchObject({ state: "diverted", day: true, liveNote: "No 200 Hz data now either (live check, EarthScope)" });
+  });
+  it("leaves a sensor the check did not reach as the report has it", () => {
+    expect(currentState(row, { highRate: { checkedAt: "2026-11-24T05:10:00Z", sensors: {} } }).state).toBe("diverted");
+  });
+});
