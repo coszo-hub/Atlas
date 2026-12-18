@@ -10,6 +10,17 @@ const b = bundleFixture();
 afterEach(() => vi.unstubAllGlobals());
 
 describe("SensorDetail", () => {
+  it("Get this data lists no RCA QA/QC plots route, and a sensor with only OOI's routes points there", () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ variables: [], coverage: {} }) })));
+    const obs = "RS01SUM1-LJ01B-05-OBSBBA101";
+    const sensor = { ...b.sensorById["base-ctd"], refdes: null, access: [
+      { kind: "qaqc", label: "RCA QA/QC plots", refdes: obs, url: "https://qaqc.ooi-rca.net/", how: `Pre-rendered charts of recent ground motion, filed as ${obs}.` },
+      { kind: "ooi_explorer", label: "OOI Data Explorer", url: "https://dataexplorer.oceanobservatories.org/", how: "Browse it." }] };
+    render(<SensorDetail sensor={sensor} bundle={b} onBack={() => {}} />);
+    expect(screen.queryByText(/QA\/QC/)).toBeNull();
+    expect(screen.getByRole("link", { name: "OOI Data Explorer" })).toBeInTheDocument();
+    expect(screen.getByText(/Its data are on OOI's sites; see Get this data\./)).toBeInTheDocument();
+  });
   it("shows live status from the gateway", async () => {
     vi.stubGlobal("fetch", vi.fn(async url => ({ ok: true, status: 200, json: async () =>
       String(url).includes("/status/") ? { refdes: "R", status: "OPERATIONAL", data: { code: "OK", checkedAt: "2026-09-23T11:58:00Z" }, evidenceMode: "live", source: "Nereus" }

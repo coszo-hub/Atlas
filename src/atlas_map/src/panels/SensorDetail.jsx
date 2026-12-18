@@ -19,7 +19,7 @@ export default function SensorDetail({ sensor, bundle, onBack, backLabel }) {
       <h3 className="status-head">Status</h3>
       <SensorStatus sensor={sensor} manifest={bundle.manifest} />
       {hasLive ? <LiveData sensor={sensor} /> :
-        <section className="no-feed"><h3>Live data</h3><p>No live feed. {sensor.statusGroup === "planned" ? "This sensor is planned for COSZO. All data streams will be available to download through EarthScope once all systems are operational." : sensor.access.some(a => a.kind === "ucsd_ascpr") ? "Its data are short ROV visits, one file each; see Get this data." : sensor.access.some(a => a.kind === "qaqc" || a.kind === "ooi_explorer") ? "Its data are on OOI's sites; see Get this data." : "No public data service is known for this sensor."}</p></section>}
+        <section className="no-feed"><h3>Live data</h3><p>No live feed. {sensor.statusGroup === "planned" ? "This sensor is planned for COSZO. All data streams will be available to download through EarthScope once all systems are operational." : sensor.access.some(a => a.kind === "ucsd_ascpr") ? "Its data are short ROV visits, one file each; see Get this data." : sensor.access.some(a => a.kind === "ooi_explorer") ? "Its data are on OOI's sites; see Get this data." : "No public data service is known for this sensor."}</p></section>}
       <GetThisData sensor={sensor} />
       {(sensor.sources.length > 0 || sensor.corrections.length > 0) && (
         <details className="sources"><summary>Sources ({sensor.sources.length}){sensor.corrections.length ? ` · ${sensor.corrections.length} correction${sensor.corrections.length > 1 ? "s" : ""}` : ""}</summary>

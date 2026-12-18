@@ -2,12 +2,14 @@ import { useState } from "react";
 import { snippetFor } from "./snippets.js";
 import { safeHref } from "../data/format.js";
 
+// The RCA QA/QC site's plots are not offered (removed 2026-12-18); the bundle keeps the route for the status line's data age.
 export default function GetThisData({ sensor }) {
   const [copied, setCopied] = useState(null);
-  if (!sensor.access.length) return <section className="gtd"><h3>Get this data</h3><p className="muted">No access route is documented for this sensor yet.</p></section>;
+  const routes = sensor.access.filter(a => a.kind !== "qaqc");
+  if (!routes.length) return <section className="gtd"><h3>Get this data</h3><p className="muted">No access route is documented for this sensor yet.</p></section>;
   return (
     <section className="gtd"><h3>Get this data</h3>
-      {sensor.access.map((a, i) => {
+      {routes.map((a, i) => {
         const snip = snippetFor(a, sensor);
         return (
           <div key={i} className="route">
