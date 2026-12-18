@@ -48,7 +48,7 @@ export default function DepthSection({ site, bundle, elevAt, onSensor }) {
       {hover && (() => { const s = bundle.sensorById[hover]; return (
         <figcaption className="ds-tip">
           <b>{s.name}</b> · {s.type.replaceAll("_", " ")} · {s.depthRange ? fmtRange(...s.depthRange) : fmtDepth(s.depth)} · {statusLabel(s.status)}
-          {s.access.some(a => ["erddap", "earthscope", "qaqc", "pi_portal"].includes(a.kind)) ? " · live data" : ""}
+          {s.access.some(a => ["erddap", "earthscope", "pi_portal"].includes(a.kind)) ? " · live data" : ""}
         </figcaption>); })()}
     </figure>
   );

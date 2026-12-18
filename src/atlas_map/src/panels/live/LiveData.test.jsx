@@ -1,7 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import LiveData from "./LiveData.jsx";
-import PlotGallery from "./PlotGallery.jsx";
 import { bundleFixture } from "../../test/fixtures.js";
 
 vi.mock("./Chart.jsx", () => ({ default: ({ points, unit }) => <div data-testid="chart">{points.length} points {unit}</div> }));
@@ -48,19 +47,19 @@ describe("LiveData", () => {
     expect(Math.abs(Date.parse(p.get("end")) - Date.now())).toBeLessThan(120e3);
     expect(Date.parse(p.get("end")) - Date.parse(p.get("start"))).toBe(864e5);
   });
-  it("an ERDDAP copy that stopped while the instrument records on says so, and opens the QA/QC plots", async () => {
+  it("an ERDDAP copy that stopped says so, and no QA/QC plots are shown even when the sensor has a QA/QC route", async () => {
     const fetchMock = vi.fn(async url => {
       const u = String(url);
       if (u.includes("/variables")) return { ok: true, status: 200, json: async () => ({ variables: [{ name: "t", units: "C", longName: "T" }], coverage: { end: "2026-10-01T03:27:00Z" } }) };
-      if (u.includes("/plots/")) return { ok: true, status: 200, json: async () => ({ plots: [] }) };
       return { ok: true, status: 200, json: async () => ({ points: [], units: null, rawCount: 0, downloadUrl: "x", latest: "2026-10-01T03:27:00Z" }) };
     });
     vi.stubGlobal("fetch", fetchMock);
-    const sensor = { ...b.sensorById["base-ctd"], access: [...b.sensorById["base-ctd"].access.filter(a => a.kind !== "qaqc"), { kind: "qaqc", refdes: b.sensorById["base-ctd"].refdes }] };
-    render(<LiveData sensor={sensor} />);
-    await waitFor(() => expect(screen.getByText(/OOI ERDDAP has this sensor's data only to Oct 1, 2026, 03:27 UTC\. Its recent data are in the RCA QA\/QC plots below\./)).toBeInTheDocument());
-    await waitFor(() => expect(fetchMock.mock.calls.some(([u]) => String(u).includes("/plots/"))).toBe(true));   // opened, not behind a summary
-    expect(screen.queryByText("Recent QA/QC plots")).toBeNull();
+    const sensor = { ...b.sensorById["base-ctd"], access: [...b.sensorById["base-ctd"].access.filter(a => a.kind !== "qaqc"), { kind: "qaqc", refdes: b.sensorById["base-ctd"].refdes, url: "https://qaqc.ooi-rca.net/" }] };
+    const { container } = render(<LiveData sensor={sensor} />);
+    await waitFor(() => expect(screen.getByText(/OOI ERDDAP has this sensor's data only to Oct 1, 2026, 03:27 UTC\. Its recent data are not on ERDDAP/)).toBeInTheDocument());
+    expect(fetchMock.mock.calls.some(([u]) => String(u).includes("/plots/"))).toBe(false);
+    expect(screen.queryByText(/QA\/QC plots/)).toBeNull();
+    expect(container.querySelector("img")).toBeNull();
   });
   it("custom range longer than 31 days is blocked without a request", async () => {
     const f = routes([["/api/series/RS03AXBS-LJ03A-12-CTDPFB301/variables", { variables: [{ name: "t", units: "C" }], coverage: {} }],
@@ -83,26 +82,6 @@ describe("LiveData", () => {
     await waitFor(() => expect(screen.getByText(/ERDDAP returned HTTP 500/)).toBeInTheDocument());
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     await waitFor(() => expect(f.mock.calls.length).toBeGreaterThan(1));
-  });
-  it("QA/QC plots under the series load only once the details is opened", async () => {
-    const f = routes([
-      ["/api/series/RS03AXBS-LJ03A-12-CTDPFB301/variables", { variables: [{ name: "t", units: "C" }], coverage: {} }],
-      ["/api/series/RS03AXBS-LJ03A-12-CTDPFB301?", { points: [[1, 7.3]], units: "C", rawCount: 1, downloadUrl: "x", message: null }],
-      ["/api/plots/RS03AXBS-LJ03A-12-CTDPFB301", { refdes: "RS03AXBS-LJ03A-12-CTDPFB301", variables: [], plots: [], spans: [], total: 0 }],
-    ]);
-    vi.stubGlobal("fetch", f);
-    const base = b.sensorById["base-ctd"];
-    const sensor = { ...base, access: [...base.access, { kind: "qaqc", label: "RCA QA/QC plots", url: "https://qaqc.ooirsn.uw.edu/x", how: "" }] };
-    const plotCalls = () => f.mock.calls.filter(([u]) => String(u).startsWith("/api/plots/")).length;
-    const { container } = render(<LiveData sensor={sensor} />);
-    await waitFor(() => expect(screen.getByTestId("chart")).toBeInTheDocument());
-    expect(plotCalls()).toBe(0);
-    expect(screen.queryByText(/Loading recent plots/)).toBeNull();
-    const details = container.querySelector("details");
-    details.open = true;
-    fireEvent(details, new Event("toggle"));
-    await waitFor(() => expect(screen.getByText(/no recent plots for this sensor/)).toBeInTheDocument());
-    expect(plotCalls()).toBe(1);
   });
   it("OSU Axial plots open below the series: plot and span pick one figure, credited to its OSU page", async () => {
     vi.stubGlobal("fetch", routes([
@@ -131,38 +110,6 @@ describe("LiveData", () => {
     expect(screen.getByRole("link", { name: "axial.ceoas.oregonstate.edu/mj03f.html" })).toHaveAttribute("href", "https://axial.ceoas.oregonstate.edu/mj03f.html");
     fireEvent.error(screen.getByAltText("Tilt rate, 12 months"));
     expect(screen.getByText("OSU's server did not return this plot.")).toBeInTheDocument();
-  });
-  it("a seismometer offers its OOI OBS QA/QC plots below the waveform", async () => {
-    const obs = "RS03CCAL-MJ03F-06-OBSBBA301";
-    const f = routes([
-      ["/api/waveform/", { error: { source: "EarthScope", message: "down" } }, 502],
-      [`/api/plots/${obs}`, { refdes: obs, variables: ["groundvel_accel"], variable: "groundvel_accel", spans: ["day"], span: "day", total: 3,
-        plots: [{ variable: "groundvel_accel", timeSpan: "day", overlay: "none", dataRange: "full", depth: "", url: "https://q/o.png" }] }],
-    ]);
-    vi.stubGlobal("fetch", f);
-    const base = b.sensorById["axcc1"];
-    const sensor = { ...base, access: [...base.access, { kind: "qaqc", label: "RCA QA/QC plots", refdes: obs, url: "https://ec2.qaqc.ooi-rca.net/", how: "" }] };
-    const { container } = render(<LiveData sensor={sensor} />);
-    const details = container.querySelector("details");
-    details.open = true;
-    fireEvent(details, new Event("toggle"));
-    await waitFor(() => expect(screen.getByRole("img")).toHaveAttribute("src", "https://q/o.png"));
-    expect(f.mock.calls.some(([u]) => String(u).startsWith(`/api/plots/${obs}`))).toBe(true);
-  });
-  it("QA/QC plots: every variable is listed, and a span button asks for that span's plots", async () => {
-    const body = (variable, span) => ({ refdes: "R", variables: ["beam1", "temperature"], variable, spans: ["day", "week"], span, total: 735,
-      plots: [{ variable, timeSpan: span, overlay: "none", dataRange: "full", depth: "", url: `https://q/${variable}_${span}.png` }] });
-    const f = vi.fn(async url => {
-      const u = new URL(String(url), "http://x");
-      return { ok: true, status: 200, json: async () => body(u.searchParams.get("variable") ?? "beam1", u.searchParams.get("span") ?? "day") };
-    });
-    vi.stubGlobal("fetch", f);
-    render(<PlotGallery refdes="R" />);
-    expect(await screen.findByRole("option", { name: "temperature" })).toBeInTheDocument();
-    expect(screen.getByText("735 QA/QC plots for this sensor across 2 variables")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Week" }));
-    await waitFor(() => expect(screen.getByRole("img")).toHaveAttribute("src", "https://q/beam1_week.png"));
-    expect(f.mock.calls.some(([u]) => String(u).includes("span=week"))).toBe(true);
   });
   it("defaults to sea water temperature when the dataset has it", async () => {
     const f = routes([

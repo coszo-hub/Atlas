@@ -12,7 +12,6 @@ Needs the bundle from `atlas_map_data`. Chat needs the Graph-RAG API running; se
 | `GET /status/{refdes}` | Nereus | 2 min |
 | `GET /series/{refdes}/variables` | ERDDAP | 1 h |
 | `GET /series/{refdes}?var&start&end` | ERDDAP (≤31 days, ≤2,000 points) | 5 min |
-| `GET /plots/{refdes}` | RCA QA/QC | 30 min |
 | `GET /waveform/{NET.STA}?minutes` | EarthScope (≤60 min) | 5 min |
 | `GET /files/{instrumentKey}?path&endpoint` | PI portal (`endpoint` required when the instrument has several) | 5 min |
 | `POST /chat` | Graph-RAG `/v1/answer` | none |
