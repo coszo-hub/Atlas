@@ -61,6 +61,16 @@ describe("LiveData", () => {
     expect(screen.queryByText(/QA\/QC plots/)).toBeNull();
     expect(container.querySelector("img")).toBeNull();
   });
+  it("a stopped ERDDAP copy gives way to OOI's Gold Copy, named with the plot and its files link", async () => {
+    vi.stubGlobal("fetch", routes([
+      ["/api/series/RS03AXBS-LJ03A-12-CTDPFB301/variables", { variables: [{ name: "t", units: "C", longName: "T" }], coverage: { start: "2014-10-02T00:00:00Z", end: "2026-12-24T12:06:00Z" }, source: "OOI Gold Copy", erddapEnd: "2026-09-30T10:58:00Z" }],
+      ["/api/series/RS03AXBS-LJ03A-12-CTDPFB301?", { points: [[1, 7.3], [2, 7.4]], units: "C", rawCount: 2, every: 73, source: "OOI Gold Copy", downloadUrl: "https://thredds.dataexplorer.oceanobservatories.org/x", message: null }],
+    ]));
+    render(<LiveData sensor={b.sensorById["base-ctd"]} />);
+    await waitFor(() => expect(screen.getByText(/only to Sep 30, 2026, 10:58 UTC\. This plot reads OOI Gold Copy, which has data to Dec 24, 2026, 12:06 UTC/)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("link", { name: /OOI Gold Copy files/ })).toBeInTheDocument());
+    expect(screen.getByText(/2 readings \(1 in 73\)/)).toBeInTheDocument();
+  });
   it("custom range longer than 31 days is blocked without a request", async () => {
     const f = routes([["/api/series/RS03AXBS-LJ03A-12-CTDPFB301/variables", { variables: [{ name: "t", units: "C" }], coverage: {} }],
                       ["/api/series/RS03AXBS-LJ03A-12-CTDPFB301?", { points: [], rawCount: 0, message: null }]]);

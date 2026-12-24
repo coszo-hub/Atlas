@@ -11,13 +11,14 @@ from pydantic import BaseModel, Field
 
 from coszo_hub_tools.pi_portal_agent_tools import PI_DATASETS
 
-from . import errors, seismic, thinning
+from . import errors, goldcopy, seismic, thinning
 from .app_support import call_toolkit
 
 # ERDDAP names run long: OOI fluorometers' CDOM variable is 158 characters.
 VAR_RE = re.compile(r"[A-Za-z][A-Za-z0-9_]{0,254}")
 TTL = {"variables": 3600, "series": 300, "waveform": 300, "files": 300}
 MAX_FILE_ENTRIES = 200
+ERDDAP_STOPPED = timedelta(days=2)   # ERDDAP refreshes about daily; a copy older than this has stopped
 # EarthScope's archive can trail real time by over an hour (83 minutes for every OO station on 2026-10-21), so an
 # empty recent window is usually latency, not a silent station. Probe this far back, in minutes, for the newest data.
 ARCHIVE_LAG_PROBES = (15, 30, 60, 90, 120, 180, 240, 360, 480, 720, 1080, 1440)
@@ -85,16 +86,42 @@ def _newest_first(entries: list[dict]) -> list[dict]:
 
 
 def register(app, settings, deps, cache, limiter) -> None:
+    def _erddap_feed(ds: str) -> dict:
+        def fetch():
+            with limiter.slot("ERDDAP"):
+                return deps.erddap.variables(ds)
+        return cache.get_or_set(f"vars:{ds}", TTL["variables"], fetch)
+
+    def _gold_feed(refdes: str, ds: str) -> dict | None:
+        """Gold Copy's variables and coverage, when ERDDAP's copy has stopped (or is down) and Gold Copy's runs later."""
+        if deps.goldcopy is None:
+            return None
+        try:
+            erddap_end = _erddap_feed(ds)["coverage"]["end"]
+        except errors.UpstreamError:
+            erddap_end = None
+        end = _parse_time(erddap_end or "")
+        if end and deps.now() - end <= ERDDAP_STOPPED:
+            return None
+
+        def fetch():
+            with limiter.slot(goldcopy.SOURCE):
+                return deps.goldcopy.variables(refdes)
+        try:
+            gold = cache.get_or_set(f"goldvars:{refdes}", TTL["variables"], fetch)
+        except errors.UpstreamError:
+            return None   # ERDDAP's older record is still worth showing
+        if not gold or (end and _parse_time(gold["coverage"]["end"]) - end < timedelta(days=1)):
+            return None   # the instrument stopped, not ERDDAP's copy
+        return {**gold, "erddapEnd": erddap_end}
+
     @app.get("/series/{refdes}/variables")
     def series_variables(refdes: str):
         ds = deps.index.erddap_dataset(refdes)
         if not ds:
             return _missing("atlas", "no public data feed for this sensor")
 
-        def fetch():
-            with limiter.slot("ERDDAP"):
-                return deps.erddap.variables(ds)
-        return cache.get_or_set(f"vars:{ds}", TTL["variables"], fetch)
+        return _gold_feed(refdes, ds) or _erddap_feed(ds)
 
     @app.get("/series/{refdes}")
     def series(refdes: str, var: str = Query(...), start: str = Query(...), end: str = Query(...)):
@@ -108,6 +135,19 @@ def register(app, settings, deps, cache, limiter) -> None:
             return _bad("start and end must be ISO times with end after start")
         if t1 - t0 > timedelta(days=settings.max_series_days):
             return _bad(f"ranges are limited to {settings.max_series_days} days per request")
+
+        gold_feed = _gold_feed(refdes, ds)
+        # Gold Copy's own record can start later than ERDDAP's; a range before it is still ERDDAP's.
+        if gold_feed and any(v["name"] == var for v in gold_feed["variables"]) and t1 > _parse_time(gold_feed["coverage"]["start"]):
+            def fetch_gold():
+                with limiter.slot(goldcopy.SOURCE):
+                    raw = deps.goldcopy.series(refdes, var, t0, t1)
+                times, values = thinning.minmax(raw["times"], raw["values"], settings.max_points)
+                return {"refdes": refdes, "var": var, "units": raw["units"],
+                        "points": [[t, v] for t, v in zip(times, values)], "rawCount": len(raw["times"]),
+                        "every": raw["every"], "downloadUrl": raw["url"], "source": goldcopy.SOURCE, "latest": None,
+                        "message": None if raw["times"] else "No readings in this range."}
+            return cache.get_or_set(f"gold:{refdes}:{var}:{t0.isoformat()}:{t1.isoformat()}", TTL["series"], fetch_gold)
 
         def fetch():
             with limiter.slot("ERDDAP"):

@@ -45,6 +45,7 @@ class Deps:
     earthscope: Any = None
     earthscope_root: Path | None = None   # only request dirs under here are deleted after decoding
     erddap: Any = None
+    goldcopy: Any = None   # read when ERDDAP's copy of a sensor has stopped
     chat: Callable[[str], dict] | None = None
     now: Callable[[], datetime] = field(default=lambda: datetime.now(timezone.utc))
     qaqc_modified: Callable[[str], str | None] = head_last_modified
@@ -94,7 +95,7 @@ def create_app(settings: Settings, deps: Deps, on_shutdown: Callable[[], None] |
         result = cache.get_or_set(f"status:{refdes}", STATUS_TTL, fetch)
         if result:
             return result
-        # Nereus does not track every sensor (none of CE04OSBP, for one). The data sources the map already reads still
+        # Nereus does not track every sensor. The data sources the map already reads still
         # say how recent its data are: ERDDAP's newest reading, else when its QA/QC day plot was last regenerated.
         # Recent ERDDAP readings count as operating; otherwise status stays null and the data's age and basis are given.
         fallback = cache.get_or_set(f"status-fallback:{refdes}", FALLBACK_TTL, lambda: data_age(refdes))

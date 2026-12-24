@@ -9,13 +9,12 @@ import { useLive } from "./useLive.js";
 
 const RANGE_WORDS = { "24h": "24 hours", "7d": "7 days", "30d": "30 days" };
 
-export default function SeriesView({ refdes, onCoverage }) {
+export default function SeriesView({ refdes, onFeed }) {
   const vars = useLive(`vars:${refdes}`, o => variables(refdes, o));
   const [varName, setVar] = useState(null), [range, setRange] = useState("24h"), [custom, setCustom] = useState(null);
   const [draft, setDraft] = useState({ from: "", to: "" }), [draftErr, setDraftErr] = useState(null);
   const listed = vars.data?.variables ?? [];
-  const coverageEnd = vars.data?.coverage?.end ?? null;
-  useEffect(() => { if (coverageEnd) onCoverage?.(coverageEnd); }, [coverageEnd, onCoverage]);
+  useEffect(() => { if (vars.data?.coverage?.end) onFeed?.(vars.data); }, [vars.data, onFeed]);
   const chosen = varName ?? defaultMeasurement(refdes, listed.map(v => v.name));
   // A preset is fixed when chosen (so re-renders do not refetch as the clock ticks) and ends then: the last 24 hours,
   // 7 or 30 days. A sensor that has stopped shows an empty range and its newest reading.
@@ -57,7 +56,7 @@ export default function SeriesView({ refdes, onCoverage }) {
       {data.state === "error" && <Failure error={data.error} retry={data.retry} />}
       {data.state === "ok" && (data.data.points.length
         ? (<><Chart points={data.data.points} unit={data.data.units} label={meta?.longName ?? chosen} />
-            <p className="chart-foot mono">{data.data.rawCount.toLocaleString("en-US")} readings{data.data.rawCount > data.data.points.length ? `, shown as ${data.data.points.length.toLocaleString("en-US")}` : ""} · drag to zoom, double-click to reset · <a href={safeHref(data.data.downloadUrl)} target="_blank" rel="noreferrer">Download this range (CSV)</a></p></>)
+            <p className="chart-foot mono">{data.data.rawCount.toLocaleString("en-US")} readings{data.data.every > 1 ? ` (1 in ${data.data.every.toLocaleString("en-US")})` : ""}{data.data.rawCount > data.data.points.length ? `, shown as ${data.data.points.length.toLocaleString("en-US")}` : ""} · drag to zoom, double-click to reset · <a href={safeHref(data.data.downloadUrl)} target="_blank" rel="noreferrer">{data.data.source ? `${data.data.source} files (netCDF) ↗` : "Download this range (CSV)"}</a></p></>)
         : <p className="series-empty">No readings {range === "custom" ? "in this range" : `in the last ${RANGE_WORDS[range]}`}.
             {data.data.latest ? ` The newest ${meta?.longName ?? chosen} reading is from ${fmtUtc(data.data.latest)}.`
               : vars.data?.coverage?.end ? ` The data run to ${fmtUtc(vars.data.coverage.end)}.` : ""}</p>)}

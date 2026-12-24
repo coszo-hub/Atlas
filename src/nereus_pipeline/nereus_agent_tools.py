@@ -22,7 +22,9 @@ from typing import Any
 
 DEFAULT_BASE_URL = "https://nereus.ooirsn.uw.edu"
 INTERVALS = {"MINUTE", "HOUR", "DAY", "WEEK", "MONTH"}
-REFDES_RE = re.compile(r"\bRS\d{2}[A-Z0-9]{4}-[A-Z0-9]+-\d{2}-[A-Z0-9]+\b", re.I)
+# The cabled array: every RS site, and the Endurance Array's cabled ones (the Oregon Shelf seafloor and Oregon Offshore).
+CABLED = ("RS", "CE02SHBP", "CE04OSBP", "CE04OSPD", "CE04OSPS")
+REFDES_RE = re.compile(r"\b(?:RS\d{2}[A-Z0-9]{4}|CE02SHBP|CE04OS(?:BP|PD|PS))-[A-Z0-9]+-\d{2}-[A-Z0-9]+\b", re.I)
 NODE_RE = re.compile(r"\b(?:DP|LJ|LV|MJ|PN)\d{2}[A-Z]\b", re.I)
 IPV4_RE = re.compile(r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])")
 NETWORK_DETAIL_KEYS = {
@@ -136,8 +138,8 @@ class NereusToolkit:
         instruments = result["data"].get("instruments", [])
         nodes = result["data"].get("nodes", [])
         if not include_non_rca:
-            instruments = [x for x in instruments if str(x.get("designator", "")).startswith("RS")]
-            nodes = [x for x in nodes if str(x.get("site", "")).startswith("RS")]
+            instruments = [x for x in instruments if str(x.get("designator", "")).startswith(CABLED)]
+            nodes = [x for x in nodes if str(x.get("site", "")).startswith(CABLED)]
         # Kept as a Python-call compatibility argument; network details are
         # always excluded and the MCP schema does not expose this switch.
         instruments, nodes = _without_network_details(instruments), _without_network_details(nodes)
@@ -174,7 +176,7 @@ class NereusToolkit:
         result = self.execute("ReportsPageQuery", {"cutoff": cutoff})
         if not result.get("ok"):
             return result
-        rca_designators = {x["designator"] for x in result["data"].get("instruments", []) if x.get("designator", "").startswith("RS")}
+        rca_designators = {x["designator"] for x in result["data"].get("instruments", []) if x.get("designator", "").startswith(CABLED)}
         notes = []
         for note in result["data"].get("notes", []):
             linked = [c.get("instrument", {}).get("designator") for c in note.get("instrumentConnections", [])]

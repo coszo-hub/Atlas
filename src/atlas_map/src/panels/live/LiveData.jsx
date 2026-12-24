@@ -19,14 +19,17 @@ export default function LiveData({ sensor }) {
   const piLink = (erddap || es || scpr) && pi.length ? (pi.find(r => /combined/i.test(r.label)) ?? pi[0]) : null;
   // ERDDAP's copy can stop while the instrument records on (the Oregon Offshore current meter's ends 1 Oct 2026, the
   // Shelf one's in March 2024; Nereus has both recording): say so.
-  const [erddapEnd, setErddapEnd] = useState(null);
+  // The gateway then reads OOI's Gold Copy, where it has the sensor; else only the older ERDDAP record is left.
+  const [feed, setFeed] = useState(null);
+  const erddapEnd = feed?.source ? feed.erddapEnd : feed?.coverage?.end;
   const stale = !!erddapEnd && Date.now() - Date.parse(erddapEnd) > 2 * 864e5;
   return (
     <section className="live-data"><h3>Live data</h3>
-      {erddap ? <SeriesView refdes={sensor.refdes} onCoverage={setErddapEnd} /> : es ? <WaveformView route={es} /> : scpr ? <ScprSeries route={scpr} />
+      {erddap ? <SeriesView refdes={sensor.refdes} onFeed={setFeed} /> : es ? <WaveformView route={es} /> : scpr ? <ScprSeries route={scpr} />
         : null}
       {erddap && stale && <p className="series-empty">OOI ERDDAP has this sensor's data only to {fmtUtc(erddapEnd)}.
-        {" Its recent data are not on ERDDAP; see Get this data for OOI's other routes."}</p>}
+        {feed.source ? ` This plot reads ${feed.source}, which has data to ${fmtUtc(feed.coverage.end)}.`
+          : " Its recent data are not on ERDDAP; see Get this data for OOI's other routes."}</p>}
       {osu && <Lazy summary="OSU Axial monitoring plots">{() => <OsuPlots route={osu} />}</Lazy>}
       {piLink ? <p className="pi-link"><a href={safeHref(piLink.url)} target="_blank" rel="noreferrer">Data files on the PI data portal ↗</a></p>
         : pi.map(r => <FileBrowser key={r.endpointId ?? r.url} route={r} />)}

@@ -10,6 +10,7 @@ from .app import Deps, create_app
 from .bundle_index import BundleIndex
 from .config import Settings, load_settings
 from .erddap import ErddapClient
+from .goldcopy import GoldCopyClient
 
 
 def make_chat(settings: Settings, http: httpx.Client):
@@ -43,6 +44,7 @@ def build() -> "FastAPI":
     return create_app(settings, Deps(
         index=BundleIndex.from_dir(settings.bundle_dir),
         erddap=ErddapClient(httpx.Client(timeout=settings.upstream_timeout)),
+        goldcopy=GoldCopyClient(httpx.Client(timeout=20.0)),
         chat=make_chat(settings, httpx.Client(timeout=settings.chat_timeout)),
         **kits), on_shutdown=lambda: shutil.rmtree(root, ignore_errors=True))
 

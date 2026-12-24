@@ -1,7 +1,7 @@
 import json, tempfile, unittest
 from pathlib import Path
 from mcp_server import tool_result
-from nereus_agent_tools import NereusToolkit, TOOL_SCHEMAS, _without_network_details
+from nereus_agent_tools import CABLED, NereusToolkit, TOOL_SCHEMAS, _without_network_details
 
 class SnapshotToolkit(NereusToolkit):
     def __init__(self, snapshot_dir):
@@ -24,7 +24,7 @@ class NereusTests(unittest.TestCase):
         cls.toolkit=SnapshotToolkit(cls.snapshots)
     def test_has_ten_tools(self): self.assertEqual(len(TOOL_SCHEMAS),10)
     def test_inventory_is_rca_only(self):
-        result=self.toolkit.inventory(); self.assertEqual(result["instrument_count"],126); self.assertEqual(result["node_count"],28); self.assertNotIn("ipAddress",json.dumps(result))
+        result=self.toolkit.inventory(); self.assertEqual(result["instrument_count"],169); self.assertEqual(result["node_count"],39); self.assertNotIn("ipAddress",json.dumps(result))
     def test_private_network_details_are_removed_recursively(self):
         value={"ipAddress":"10.0.0.8","message":"moved from 192.168.1.2 to 10.31.3.195","public":"https://nereus.ooirsn.uw.edu/"}
         cleaned=_without_network_details(value); rendered=json.dumps(cleaned)
@@ -34,10 +34,12 @@ class NereusTests(unittest.TestCase):
         self.assertNotIn("include_network_details",json.dumps(TOOL_SCHEMAS))
     def test_instrument_status(self):
         result=self.toolkit.instrument_status("RS01SLBS-MJ01A-12-VEL3DB101"); self.assertTrue(result["ok"]); self.assertEqual(result["total_matches"],1)
+    def test_cabled_endurance_sensors_are_tracked(self):
+        for ref in ("CE04OSBP-LJ01C-07-VEL3DC107","CE02SHBP-LJ01D-07-VEL3DC108"): self.assertEqual(self.toolkit.instrument_status(ref)["total_matches"],1)
     def test_operational_notes_are_rca_linked(self):
-        result=self.toolkit.operational_notes("RS01SLBS",cutoff="2025-01-01T00:00:00Z",limit=500); self.assertTrue(result["ok"]); self.assertTrue(all(all(x.startswith("RS") for x in n["referenceDesignators"]) for n in result["notes"]))
+        result=self.toolkit.operational_notes("RS01SLBS",cutoff="2025-01-01T00:00:00Z",limit=500); self.assertTrue(result["ok"]); self.assertTrue(all(all(x.startswith(CABLED) for x in n["referenceDesignators"]) for n in result["notes"]))
     def test_engineering_is_rca_only(self):
-        result=self.toolkit.engineering_telemetry(); self.assertEqual(result["total_matches"],17)
+        result=self.toolkit.engineering_telemetry(); self.assertEqual(result["total_matches"],22)
     def test_power_plot_returns_mcp_image(self):
         result=self.toolkit.plot_power_history("instrument","RS01SLBS-MJ01A-12-VEL3DB101"); self.assertTrue(result["ok"]); self.assertEqual(result["points"],3); mcp=tool_result(result); self.assertEqual([x["type"] for x in mcp["content"]],["text","image"])
 
