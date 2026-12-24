@@ -1,0 +1,84 @@
+{
+ "tested_at_utc": "2026-12-24T18:20:48+00:00",
+ "image": "rca-atlas-recipes:36355064cddf",
+ "results": {
+  "oxygen_saturation": {
+   "date": "2026-12-24",
+   "kind": "task",
+   "passed": true,
+   "wrote": "csv file of 438 kB and 1 more file"
+  },
+  "low_oxygen_days": {
+   "date": "2026-12-24",
+   "kind": "task",
+   "passed": true,
+   "wrote": "png file of 148 kB and 2 more files"
+  },
+  "oxygen_minimum_depth": {
+   "date": "2026-12-24",
+   "kind": "task",
+   "passed": true,
+   "wrote": "png file of 199 kB and 1 more file"
+  },
+  "carbonate_saturation": {
+   "date": "2026-12-24",
+   "kind": "task",
+   "passed": true,
+   "wrote": "csv file of 473 kB and 1 more file"
+  },
+  "corrosive_water_days": {
+   "date": "2026-12-24",
+   "kind": "task",
+   "passed": true,
+   "wrote": "png file of 117 kB and 2 more files"
+  },
+  "ph_pco2_crosscheck": {
+   "date": "2026-12-24",
+   "kind": "task",
+   "passed": true,
+   "wrote": "csv file of 773 kB and 1 more file"
+  },
+  "nitrate_profiles": {
+   "date": "2026-12-24",
+   "kind": "task",
+   "passed": true,
+   "wrote": "png file of 302 kB and 2 more files"
+  },
+  "chlorophyll_profiles": {
+   "date": "2026-12-24",
+   "kind": "task",
+   "passed": true,
+   "wrote": "png file of 239 kB and 2 more files"
+  },
+  "particle_backscatter": {
+   "date": "2026-12-24",
+   "kind": "task",
+   "passed": true,
+   "wrote": "png file of 572 kB and 2 more files"
+  },
+  "euphotic_depth": {
+   "date": "2026-12-24",
+   "kind": "task",
+   "passed": true,
+   "wrote": "png file of 312 kB and 2 more files"
+  },
+  "spectral_irradiance": {
+   "date": "2026-12-24",
+   "kind": "task",
+   "passed": true,
+   "wrote": "png file of 274 kB and 2 more files"
+  },
+  "optaa_spectra": {
+   "date": "2026-12-24",
+   "kind": "task",
+   "passed": true,
+   "wrote": "csv file of 3.4 MB and 3 more files"
+  },
+  "zplsc_echogram": {
+   "date": "2026-12-24",
+   "kind": "task",
+   "passed": true,
+   "wrote": "nc file of 248 kB and 2 more files"
+  }
+ }
+}

@@ -1,0 +1,870 @@
+{
+ "tested_at_utc": "2026-12-24T16:25:41+00:00",
+ "image": "rca-atlas-recipes:36355064cddf",
+ "results": {
+  "CE04OSBP-LJ01C-06-DOSTAD108#erddap#a81ba6f5": {
+   "date": "2026-11-17",
+   "kind": "erddap",
+   "passed": true,
+   "wrote": "csv file of 67 kB"
+  },
+  "CE04OSBP-LJ01C-06-DOSTAD108#gold#554b8f91": {
+   "date": "2026-11-17",
+   "kind": "gold",
+   "passed": true,
+   "wrote": "nc file of 137 kB"
+  },
+  "CE04OSBP-LJ01C-08-OPTAAC104#gold#7268161b": {
+   "date": "2026-11-17",
+   "kind": "gold",
+   "passed": true,
+   "wrote": "nc file of 29 kB"
+  },
+  "CE04OSBP-LJ01C-08-OPTAAC104#raw#670fedc4": {
+   "date": "2026-11-17",
+   "kind": "raw",
+   "passed": true,
+   "wrote": "dat file of 13.1 MB"
+  },
+  "CE04OSBP-LJ01C-09-PCO2WB104#erddap#62e14e4e": {
+   "date": "2026-11-17",
+   "kind": "erddap",
+   "passed": true,
+   "wrote": "csv file of 1 kB"
+  },
+  "CE04OSBP-LJ01C-09-PCO2WB104#gold#a134d78f": {
+   "date": "2026-11-17",
+   "kind": "gold",
+   "passed": true,
+   "wrote": "nc file of 22 kB"
+  },
+  "CE04OSBP-LJ01C-09-PCO2WB104#raw#95549051": {
+   "date": "2026-11-17",
+   "kind": "raw",
+   "passed": true,
+   "wrote": "dat file of 10 kB"
+  },
+  "CE04OSBP-LJ01C-10-PHSEND107#erddap#43ca37cb": {
+   "date": "2026-11-17",
+   "kind": "erddap",
+   "passed": true,
+   "wrote": "csv file of 2 kB"
+  },
+  "CE04OSBP-LJ01C-10-PHSEND107#gold#19c1d175": {
+   "date": "2026-11-17",
+   "kind": "gold",
+   "passed": true,
+   "wrote": "nc file of 22 kB"
+  },
+  "CE04OSBP-LJ01C-10-PHSEND107#raw#38860fe0": {
+   "date": "2026-11-17",
+   "kind": "raw",
+   "passed": true,
+   "wrote": "dat file of 27 kB"
+  },
+  "CE04OSPD-DP01B-03-FLCDRA103#erddap#993edca3": {
+   "date": "2026-11-17",
+   "kind": "erddap",
+   "passed": true,
+   "wrote": "csv file of 49 kB"
+  },
+  "CE04OSPD-DP01B-03-FLCDRA103#gold#14dd4a4c": {
+   "date": "2026-11-17",
+   "kind": "gold",
+   "passed": true,
+   "wrote": "nc file of 22 kB"
+  },
+  "CE04OSPD-DP01B-04-FLNTUA103#erddap#06983623": {
+   "date": "2026-11-17",
+   "kind": "erddap",
+   "passed": true,
+   "wrote": "csv file of 52 kB"
+  },
+  "CE04OSPD-DP01B-04-FLNTUA103#gold#8087ff3d": {
+   "date": "2026-11-17",
+   "kind": "gold",
+   "passed": true,
+   "wrote": "nc file of 30 kB"
+  },
+  "CE04OSPD-DP01B-06-DOSTAD105#erddap#f8cefc3b": {
+   "date": "2026-11-17",
+   "kind": "erddap",
+   "passed": true,
+   "wrote": "csv file of 56 kB"
+  },
+  "CE04OSPD-DP01B-06-DOSTAD105#gold#fd83495e": {
+   "date": "2026-11-17",
+   "kind": "gold",
+   "passed": true,
+   "wrote": "nc file of 30 kB"
+  },
+  "CE04OSPS-PC01B-05-ZPLSCB102#raw#0746166c": {
+   "date": "2026-11-17",
+   "kind": "raw",
+   "passed": true,
+   "wrote": "raw file of 524.3 MB"
+  },
+  "CE04OSPS-PC01B-4A-DOSTAD109#erddap#8dea12f3": {
+   "date": "2026-11-17",
+   "kind": "erddap",
+   "passed": true,
+   "wrote": "csv file of 62 kB"
+  },
+  "CE04OSPS-PC01B-4A-DOSTAD109#gold#ba7cfda1": {
+   "date": "2026-11-17",
+   "kind": "gold",
+   "passed": true,
+   "wrote": "nc file of 79 kB"
+  },
+  "CE04OSPS-PC01B-4B-PHSENA106#erddap#01543c22": {
+   "date": "2026-11-17",
+   "kind": "erddap",
+   "passed": true,
+   "wrote": "csv file of 1 kB"
+  },
+  "CE04OSPS-PC01B-4B-PHSENA106#gold#cb27a6cb": {
+   "date": "2026-11-17",
+   "kind": "gold",
+   "passed": true,
+   "wrote": "nc file of 22 kB"
+  },
+  "CE04OSPS-PC01B-4B-PHSENA106#raw#d5b9e15e": {
+   "date": "2026-11-17",
+   "kind": "raw",
+   "passed": true,
+   "wrote": "dat file of 27 kB"
+  },
+  "CE04OSPS-PC01B-4C-PHSENH109#erddap#c98175ac": {
+   "date": "2026-11-17",
+   "kind": "erddap",
+   "passed": true,
+   "wrote": "csv file of 6 kB"
+  },
+  "CE04OSPS-PC01B-4C-PHSENH109#gold#39f3cce4": {
+   "date": "2026-11-17",
+   "kind": "gold",
+   "passed": true,
+   "wrote": "nc file of 22 kB"
+  },
+  "CE04OSPS-PC01B-4C-PHSENH109#raw#aa21dc20": {
+   "date": "2026-11-17",
+   "kind": "raw",
+   "passed": true,
+   "wrote": "dat file of 20 kB"
+  },
+  "CE04OSPS-PC01B-4D-PCO2WA105#erddap#c41298ea": {
+   "date": "2026-11-17",
+   "kind": "erddap",
+   "passed": true,
+   "wrote": "csv file of 893 bytes"
+  },
+  "CE04OSPS-PC01B-4D-PCO2WA105#gold#9e18bc6f": {
+   "date": "2026-11-17",
+   "kind": "gold",
+   "passed": true,
+   "wrote": "nc file of 22 kB"
+  },
+  "CE04OSPS-PC01B-4D-PCO2WA105#raw#a8fef1d5": {
+   "date": "2026-11-17",
+   "kind": "raw",
+   "passed": true,
+   "wrote": "dat file of 10 kB"
+  },
+  "CE04OSPS-SF01B-2A-DOFSTA107#erddap#8a580905": {
+   "date": "2026-11-17",
+   "kind": "erddap",
+   "passed": true,
+   "wrote": "csv file of 219 kB"
+  },
+  "CE04OSPS-SF01B-2A-DOFSTA107#gold#1d1786ef": {
+   "date": "2026-11-17",
+   "kind": "gold",
+   "passed": true,
+   "wrote": "nc file of 136 kB"
+  },
+  "CE04OSPS-SF01B-2B-PHSENA108#erddap#ade0ec7d": {
+   "date": "2026-11-17",
+   "kind": "erddap",
+   "passed": true,
+   "wrote": "csv file of 2 kB"
+  },
+  "CE04OSPS-SF01B-2B-PHSENA108#gold#46e42104": {
+   "date": "2026-11-17",
+   "kind": "gold",
+   "passed": true,
+   "wrote": "nc file of 22 kB"
+  },
+  "CE04OSPS-SF01B-2B-PHSENA108#raw#730229a6": {
+   "date": "2026-11-17",
+   "kind": "raw",
+   "passed": true,
+   "wrote": "dat file of 32 kB"
+  },
+  "CE04OSPS-SF01B-3A-FLORTD104#erddap#f68118ce": {
+   "date": "2026-11-17",
+   "kind": "erddap",
+   "passed": true,
+   "wrote": "csv file of 270 kB"
+  },
+  "CE04OSPS-SF01B-3A-FLORTD104#gold#61a71833": {
+   "date": "2026-11-17",
+   "kind": "gold",
+   "passed": true,
+   "wrote": "nc file of 70 kB"
+  },
+  "CE04OSPS-SF01B-3A-FLORTD104#raw#5e39fbb1": {
+   "date": "2026-11-17",
+   "kind": "raw",
+   "passed": true,
+   "wrote": "dat file of 5.5 MB"
+  },
+  "CE04OSPS-SF01B-3B-OPTAAD105#gold#5853d61a": {
+   "date": "2026-11-17",
+   "kind": "gold",
+   "passed": true,
+   "wrote": "nc file of 233 kB"
+  },
+  "CE04OSPS-SF01B-3B-OPTAAD105#raw#0b3241f5": {
+   "date": "2026-11-17",
+   "kind": "raw",
+   "passed": true,
+   "wrote": "dat file of 25.0 MB"
+  },
+  "CE04OSPS-SF01B-3C-PARADA102#erddap#e365aa1b": {
+   "date": "2026-11-17",
+   "kind": "erddap",
+   "passed": true,
+   "wrote": "csv file of 232 kB"
+  },
+  "CE04OSPS-SF01B-3C-PARADA102#gold#8e252dc3": {
+   "date": "2026-11-17",
+   "kind": "gold",
+   "passed": true,
+   "wrote": "nc file of 64 kB"
+  },
+  "CE04OSPS-SF01B-3C-PARADA102#raw#64ce2287": {
+   "date": "2026-11-17",
+   "kind": "raw",
+   "passed": true,
+   "wrote": "dat file of 10.6 MB"
+  },
+  "CE04OSPS-SF01B-3D-SPKIRA102#erddap#3df89120": {
+   "date": "2026-11-17",
+   "kind": "erddap",
+   "passed": true,
+   "wrote": "csv file of 235 kB"
+  },
+  "CE04OSPS-SF01B-3D-SPKIRA102#gold#7b1773d1": {
+   "date": "2026-11-17",
+   "kind": "gold",
+   "passed": true,
+   "wrote": "nc file of 943 kB"
+  },
+  "CE04OSPS-SF01B-3D-SPKIRA102#raw#c3c966f0": {
+   "date": "2026-11-17",
+   "kind": "raw",
+   "passed": true,
+   "wrote": "dat file of 26.5 MB"
+  },
+  "CE04OSPS-SF01B-4A-NUTNRA102#erddap#aad0dca8": {
+   "date": "2026-11-17",
+   "kind": "erddap",
+   "passed": true,
+   "wrote": "csv file of 14 kB"
+  },
+  "CE04OSPS-SF01B-4A-NUTNRA102#gold#b03cfccd": {
+   "date": "2026-11-17",
+   "kind": "gold",
+   "passed": true,
+   "wrote": "nc file of 22 kB"
+  },
+  "CE04OSPS-SF01B-4A-NUTNRA102#raw#f3237689": {
+   "date": "2026-11-17",
+   "kind": "raw",
+   "passed": true,
+   "wrote": "dat file of 4.9 MB"
+  },
+  "CE04OSPS-SF01B-4F-PCO2WA102#erddap#c6812d8a": {
+   "date": "2026-11-17",
+   "kind": "erddap",
+   "passed": true,
+   "wrote": "csv file of 1 kB"
+  },
+  "CE04OSPS-SF01B-4F-PCO2WA102#gold#56709a79": {
+   "date": "2026-11-17",
+   "kind": "gold",
+   "passed": true,
+   "wrote": "nc file of 22 kB"
+  },
+  "CE04OSPS-SF01B-4F-PCO2WA102#raw#34db3d2f": {
+   "date": "2026-11-17",
+   "kind": "raw",
+   "passed": true,
+   "wrote": "dat file of 5 kB"
+  },
+  "CE02SHBP-LJ01D-06-DOSTAD106#erddap#98fd6891": {
+   "date": "2026-11-17",
+   "kind": "erddap",
+   "passed": true,
+   "wrote": "csv file of 89 kB"
+  },
+  "CE02SHBP-LJ01D-06-DOSTAD106#gold#b2032f01": {
+   "date": "2026-11-17",
+   "kind": "gold",
+   "passed": true,
+   "wrote": "nc file of 135 kB"
+  },
+  "CE02SHBP-LJ01D-08-OPTAAD106#gold#2af0f4b8": {
+   "date": "2026-11-17",
+   "kind": "gold",
+   "passed": true,
+   "wrote": "nc file of 28 kB"
+  },
+  "CE02SHBP-LJ01D-08-OPTAAD106#raw#f318a248": {
+   "date": "2026-11-17",
+   "kind": "raw",
+   "passed": true,
+   "wrote": "dat file of 13.8 MB"
+  },
+  "CE02SHBP-LJ01D-09-PCO2WB103#erddap#9e412eaa": {
+   "date": "2026-11-17",
+   "kind": "erddap",
+   "passed": true,
+   "wrote": "csv file of 1 kB"
+  },
+  "CE02SHBP-LJ01D-09-PCO2WB103#gold#6707d12c": {
+   "date": "2026-11-17",
+   "kind": "gold",
+   "passed": true,
+   "wrote": "nc file of 22 kB"
+  },
+  "CE02SHBP-LJ01D-09-PCO2WB103#raw#dffaa35c": {
+   "date": "2026-11-17",
+   "kind": "raw",
+   "passed": true,
+   "wrote": "dat file of 10 kB"
+  },
+  "CE02SHBP-LJ01D-10-PHSEND103#erddap#4bd5912f": {
+   "date": "2026-11-17",
+   "kind": "erddap",
+   "passed": true,
+   "wrote": "csv file of 1 kB"
+  },
+  "CE02SHBP-LJ01D-10-PHSEND103#gold#4220e370": {
+   "date": "2026-11-17",
+   "kind": "gold",
+   "passed": true,
+   "wrote": "nc file of 22 kB"
+  },
+  "CE02SHBP-LJ01D-10-PHSEND103#raw#44686abe": {
+   "date": "2026-11-17",
+   "kind": "raw",
+   "passed": true,
+   "wrote": "dat file of 27 kB"
+  },
+  "CE02SHBP-LJ01D-10-PHSENH110#erddap#fa1bdefb": {
+   "date": "2026-11-17",
+   "kind": "erddap",
+   "passed": true,
+   "wrote": "csv file of 6 kB"
+  },
+  "CE02SHBP-LJ01D-10-PHSENH110#gold#ec17ee48": {
+   "date": "2026-11-17",
+   "kind": "gold",
+   "passed": true,
+   "wrote": "nc file of 22 kB"
+  },
+  "CE02SHBP-LJ01D-10-PHSENH110#raw#36c35004": {
+   "date": "2026-11-17",
+   "kind": "raw",
+   "passed": true,
+   "wrote": "dat file of 21 kB"
+  },
+  "CE02SHBP-MJ01C-07-ZPLSCB101#raw#33db9c2b": {
+   "date": "2026-11-17",
+   "kind": "raw",
+   "passed": true,
+   "wrote": "raw file of 524.3 MB"
+  },
+  "RS03AXBS-LJ03A-11-OPTAAC303#gold#726e0dfc": {
+   "date": "2026-11-17",
+   "kind": "gold",
+   "passed": true,
+   "wrote": "nc file of 29 kB"
+  },
+  "RS03AXBS-LJ03A-11-OPTAAC303#raw#58d1b140": {
+   "date": "2026-11-17",
+   "kind": "raw",
+   "passed": true,
+   "wrote": "dat file of 12.8 MB"
+  },
+  "RS03AXBS-LJ03A-12-DOSTAD301#erddap#66e53109": {
+   "date": "2026-11-17",
+   "kind": "erddap",
+   "passed": true,
+   "wrote": "csv file of 66 kB"
+  },
+  "RS03AXBS-LJ03A-12-DOSTAD301#gold#f63b179e": {
+   "date": "2026-11-17",
+   "kind": "gold",
+   "passed": true,
+   "wrote": "nc file of 137 kB"
+  },
+  "RS03AXPD-DP03A-03-FLCDRA302#erddap#08e35b10": {
+   "date": "2026-11-17",
+   "kind": "erddap",
+   "passed": true,
+   "wrote": "csv file of 283 kB"
+  },
+  "RS03AXPD-DP03A-03-FLCDRA302#gold#a2505095": {
+   "date": "2026-11-17",
+   "kind": "gold",
+   "passed": true,
+   "wrote": "nc file of 64 kB"
+  },
+  "RS03AXPD-DP03A-03-FLNTUA302#erddap#63c41dd6": {
+   "date": "2026-11-17",
+   "kind": "erddap",
+   "passed": true,
+   "wrote": "csv file of 6 kB"
+  },
+  "RS03AXPD-DP03A-03-FLNTUA302#gold#dfdb7074": {
+   "date": "2026-11-17",
+   "kind": "gold",
+   "passed": true,
+   "wrote": "nc file of 75 kB"
+  },
+  "RS03AXPD-DP03A-06-DOSTAD304#erddap#f223631b": {
+   "date": "2026-11-17",
+   "kind": "erddap",
+   "passed": true,
+   "wrote": "csv file of 289 kB"
+  },
+  "RS03AXPD-DP03A-06-DOSTAD304#gold#8bf5396a": {
+   "date": "2026-11-17",
+   "kind": "gold",
+   "passed": true,
+   "wrote": "nc file of 79 kB"
+  },
+  "RS03AXPS-PC03A-4A-DOSTAD303#erddap#5122cb92": {
+   "date": "2026-11-17",
+   "kind": "erddap",
+   "passed": true,
+   "wrote": "csv file of 66 kB"
+  },
+  "RS03AXPS-PC03A-4A-DOSTAD303#gold#78e8896b": {
+   "date": "2026-11-17",
+   "kind": "gold",
+   "passed": true,
+   "wrote": "nc file of 137 kB"
+  },
+  "RS03AXPS-PC03A-4B-PHSENA302#erddap#6b33aa41": {
+   "date": "2026-11-17",
+   "kind": "erddap",
+   "passed": true,
+   "wrote": "csv file of 1 kB"
+  },
+  "RS03AXPS-PC03A-4B-PHSENA302#gold#45df166f": {
+   "date": "2026-11-17",
+   "kind": "gold",
+   "passed": true,
+   "wrote": "nc file of 22 kB"
+  },
+  "RS03AXPS-PC03A-4B-PHSENA302#raw#e3d8a77f": {
+   "date": "2026-11-17",
+   "kind": "raw",
+   "passed": true,
+   "wrote": "dat file of 27 kB"
+  },
+  "RS03AXPS-PC03A-4C-FLORDD303#erddap#874cdd8c": {
+   "date": "2026-11-17",
+   "kind": "erddap",
+   "passed": true,
+   "wrote": "csv file of 42 kB"
+  },
+  "RS03AXPS-PC03A-4C-FLORDD303#gold#2f6044d8": {
+   "date": "2026-11-17",
+   "kind": "gold",
+   "passed": true,
+   "wrote": "nc file of 50 kB"
+  },
+  "RS03AXPS-PC03A-4C-FLORDD303#raw#bdbd6bcc": {
+   "date": "2026-11-17",
+   "kind": "raw",
+   "passed": true,
+   "wrote": "dat file of 5.4 MB"
+  },
+  "RS03AXPS-SF03A-2A-DOFSTA302#erddap#62b8a62a": {
+   "date": "2026-11-17",
+   "kind": "erddap",
+   "passed": true,
+   "wrote": "csv file of 137 kB"
+  },
+  "RS03AXPS-SF03A-2A-DOFSTA302#gold#dcc49530": {
+   "date": "2026-11-17",
+   "kind": "gold",
+   "passed": true,
+   "wrote": "nc file of 136 kB"
+  },
+  "RS03AXPS-SF03A-2D-PHSENA301#erddap#9e4a44ed": {
+   "date": "2026-11-17",
+   "kind": "erddap",
+   "passed": true,
+   "wrote": "csv file of 1 kB"
+  },
+  "RS03AXPS-SF03A-2D-PHSENA301#gold#b22250dd": {
+   "date": "2026-11-17",
+   "kind": "gold",
+   "passed": true,
+   "wrote": "nc file of 22 kB"
+  },
+  "RS03AXPS-SF03A-2D-PHSENA301#raw#1e0b9de4": {
+   "date": "2026-11-17",
+   "kind": "raw",
+   "passed": true,
+   "wrote": "dat file of 27 kB"
+  },
+  "RS03AXPS-SF03A-3A-FLORTD301#erddap#35f44379": {
+   "date": "2026-11-17",
+   "kind": "erddap",
+   "passed": true,
+   "wrote": "csv file of 177 kB"
+  },
+  "RS03AXPS-SF03A-3A-FLORTD301#gold#6d7df324": {
+   "date": "2026-11-17",
+   "kind": "gold",
+   "passed": true,
+   "wrote": "nc file of 50 kB"
+  },
+  "RS03AXPS-SF03A-3A-FLORTD301#raw#de7aa7ec": {
+   "date": "2026-11-17",
+   "kind": "raw",
+   "passed": true,
+   "wrote": "dat file of 5.5 MB"
+  },
+  "RS03AXPS-SF03A-3B-OPTAAD301#gold#d1d6fa3d": {
+   "date": "2026-11-17",
+   "kind": "gold",
+   "passed": true,
+   "wrote": "nc file of 181 kB"
+  },
+  "RS03AXPS-SF03A-3B-OPTAAD301#raw#cfee7597": {
+   "date": "2026-11-17",
+   "kind": "raw",
+   "passed": true,
+   "wrote": "dat file of 25.1 MB"
+  },
+  "RS03AXPS-SF03A-3C-PARADA301#erddap#dfe61995": {
+   "date": "2026-11-17",
+   "kind": "erddap",
+   "passed": true,
+   "wrote": "csv file of 141 kB"
+  },
+  "RS03AXPS-SF03A-3C-PARADA301#gold#5b881f6a": {
+   "date": "2026-11-17",
+   "kind": "gold",
+   "passed": true,
+   "wrote": "nc file of 76 kB"
+  },
+  "RS03AXPS-SF03A-3C-PARADA301#raw#5a91fd34": {
+   "date": "2026-11-17",
+   "kind": "raw",
+   "passed": true,
+   "wrote": "dat file of 10.6 MB"
+  },
+  "RS03AXPS-SF03A-3D-SPKIRA301#erddap#4ab3e959": {
+   "date": "2026-11-17",
+   "kind": "erddap",
+   "passed": true,
+   "wrote": "csv file of 210 kB"
+  },
+  "RS03AXPS-SF03A-3D-SPKIRA301#gold#de0fbce4": {
+   "date": "2026-11-17",
+   "kind": "gold",
+   "passed": true,
+   "wrote": "nc file of 164 kB"
+  },
+  "RS03AXPS-SF03A-3D-SPKIRA301#raw#8435b286": {
+   "date": "2026-11-17",
+   "kind": "raw",
+   "passed": true,
+   "wrote": "dat file of 26.2 MB"
+  },
+  "RS03AXPS-SF03A-4A-NUTNRA301#erddap#235240c2": {
+   "date": "2026-11-17",
+   "kind": "erddap",
+   "passed": true,
+   "wrote": "csv file of 855 bytes"
+  },
+  "RS03AXPS-SF03A-4A-NUTNRA301#gold#493e0ff9": {
+   "date": "2026-11-17",
+   "kind": "gold",
+   "passed": true,
+   "wrote": "nc file of 22 kB"
+  },
+  "RS03AXPS-SF03A-4A-NUTNRA301#raw#e9cc8a24": {
+   "date": "2026-11-17",
+   "kind": "raw",
+   "passed": true,
+   "wrote": "dat file of 347 kB"
+  },
+  "RS03AXPS-SF03A-4F-PCO2WA301#erddap#afcdfbf3": {
+   "date": "2026-11-17",
+   "kind": "erddap",
+   "passed": true,
+   "wrote": "csv file of 2 kB"
+  },
+  "RS03AXPS-SF03A-4F-PCO2WA301#gold#f356981c": {
+   "date": "2026-11-17",
+   "kind": "gold",
+   "passed": true,
+   "wrote": "nc file of 22 kB"
+  },
+  "RS03AXPS-SF03A-4F-PCO2WA301#raw#e338359d": {
+   "date": "2026-11-17",
+   "kind": "raw",
+   "passed": true,
+   "wrote": "dat file of 4 kB"
+  },
+  "RS01SBPD-DP01A-03-FLCDRA102#erddap#e2979522": {
+   "date": "2026-11-17",
+   "kind": "erddap",
+   "passed": true,
+   "wrote": "csv file of 5 kB"
+  },
+  "RS01SBPD-DP01A-03-FLCDRA102#gold#48a41fbb": {
+   "date": "2026-11-17",
+   "kind": "gold",
+   "passed": true,
+   "wrote": "nc file of 104 kB"
+  },
+  "RS01SBPD-DP01A-04-FLNTUA102#erddap#4873f39b": {
+   "date": "2026-11-17",
+   "kind": "erddap",
+   "passed": true,
+   "wrote": "csv file of 552 kB"
+  },
+  "RS01SBPD-DP01A-04-FLNTUA102#gold#379da976": {
+   "date": "2026-11-17",
+   "kind": "gold",
+   "passed": true,
+   "wrote": "nc file of 75 kB"
+  },
+  "RS01SBPD-DP01A-06-DOSTAD104#erddap#00ee1670": {
+   "date": "2026-11-17",
+   "kind": "erddap",
+   "passed": true,
+   "wrote": "csv file of 642 kB"
+  },
+  "RS01SBPD-DP01A-06-DOSTAD104#gold#68cedddd": {
+   "date": "2026-11-17",
+   "kind": "gold",
+   "passed": true,
+   "wrote": "nc file of 79 kB"
+  },
+  "RS01SBPS-PC01A-4A-DOSTAD103#erddap#5e178a6e": {
+   "date": "2026-11-17",
+   "kind": "erddap",
+   "passed": true,
+   "wrote": "csv file of 90 kB"
+  },
+  "RS01SBPS-PC01A-4A-DOSTAD103#gold#f03bc02d": {
+   "date": "2026-11-17",
+   "kind": "gold",
+   "passed": true,
+   "wrote": "nc file of 137 kB"
+  },
+  "RS01SBPS-PC01A-4B-PHSENA102#erddap#3cf252ae": {
+   "date": "2026-11-17",
+   "kind": "erddap",
+   "passed": true,
+   "wrote": "csv file of 2 kB"
+  },
+  "RS01SBPS-PC01A-4B-PHSENA102#gold#18f58465": {
+   "date": "2026-11-17",
+   "kind": "gold",
+   "passed": true,
+   "wrote": "nc file of 22 kB"
+  },
+  "RS01SBPS-PC01A-4B-PHSENA102#raw#3849ea16": {
+   "date": "2026-11-17",
+   "kind": "raw",
+   "passed": true,
+   "wrote": "dat file of 27 kB"
+  },
+  "RS01SBPS-PC01A-4C-FLORDD103#erddap#1f114d6e": {
+   "date": "2026-11-17",
+   "kind": "erddap",
+   "passed": true,
+   "wrote": "csv file of 92 kB"
+  },
+  "RS01SBPS-PC01A-4C-FLORDD103#gold#a2b1d2e3": {
+   "date": "2026-11-17",
+   "kind": "gold",
+   "passed": true,
+   "wrote": "nc file of 50 kB"
+  },
+  "RS01SBPS-PC01A-4C-FLORDD103#raw#1427b346": {
+   "date": "2026-11-17",
+   "kind": "raw",
+   "passed": true,
+   "wrote": "dat file of 5.3 MB"
+  },
+  "RS01SBPS-SF01A-2A-DOFSTA102#erddap#b1f6763d": {
+   "date": "2026-11-17",
+   "kind": "erddap",
+   "passed": true,
+   "wrote": "csv file of 218 kB"
+  },
+  "RS01SBPS-SF01A-2A-DOFSTA102#gold#b80c042c": {
+   "date": "2026-11-17",
+   "kind": "gold",
+   "passed": true,
+   "wrote": "nc file of 136 kB"
+  },
+  "RS01SBPS-SF01A-2D-PHSENA101#erddap#4d53e0a6": {
+   "date": "2026-11-17",
+   "kind": "erddap",
+   "passed": true,
+   "wrote": "csv file of 2 kB"
+  },
+  "RS01SBPS-SF01A-2D-PHSENA101#gold#8d6043a6": {
+   "date": "2026-11-17",
+   "kind": "gold",
+   "passed": true,
+   "wrote": "nc file of 22 kB"
+  },
+  "RS01SBPS-SF01A-2D-PHSENA101#raw#c5af516a": {
+   "date": "2026-11-17",
+   "kind": "raw",
+   "passed": true,
+   "wrote": "dat file of 31 kB"
+  },
+  "RS01SBPS-SF01A-3A-FLORTD101#erddap#13c084a0": {
+   "date": "2026-11-17",
+   "kind": "erddap",
+   "passed": true,
+   "wrote": "csv file of 273 kB"
+  },
+  "RS01SBPS-SF01A-3A-FLORTD101#gold#301e5e6f": {
+   "date": "2026-11-17",
+   "kind": "gold",
+   "passed": true,
+   "wrote": "nc file of 70 kB"
+  },
+  "RS01SBPS-SF01A-3A-FLORTD101#raw#c609422a": {
+   "date": "2026-11-17",
+   "kind": "raw",
+   "passed": true,
+   "wrote": "dat file of 5.4 MB"
+  },
+  "RS01SBPS-SF01A-3B-OPTAAD101#gold#d11ccb09": {
+   "date": "2026-11-17",
+   "kind": "gold",
+   "passed": true,
+   "wrote": "nc file of 44 kB"
+  },
+  "RS01SBPS-SF01A-3B-OPTAAD101#raw#a38f39b2": {
+   "date": "2026-11-17",
+   "kind": "raw",
+   "passed": true,
+   "wrote": "dat file of 26.6 MB"
+  },
+  "RS01SBPS-SF01A-3C-PARADA101#erddap#1fc801cf": {
+   "date": "2026-11-17",
+   "kind": "erddap",
+   "passed": true,
+   "wrote": "csv file of 316 kB"
+  },
+  "RS01SBPS-SF01A-3C-PARADA101#gold#b657e5ff": {
+   "date": "2026-11-17",
+   "kind": "gold",
+   "passed": true,
+   "wrote": "nc file of 64 kB"
+  },
+  "RS01SBPS-SF01A-3C-PARADA101#raw#7e2996af": {
+   "date": "2026-11-17",
+   "kind": "raw",
+   "passed": true,
+   "wrote": "dat file of 10.6 MB"
+  },
+  "RS01SBPS-SF01A-3D-SPKIRA101#erddap#9e7802e9": {
+   "date": "2026-11-17",
+   "kind": "erddap",
+   "passed": true,
+   "wrote": "csv file of 333 kB"
+  },
+  "RS01SBPS-SF01A-3D-SPKIRA101#gold#cfc3297d": {
+   "date": "2026-11-17",
+   "kind": "gold",
+   "passed": true,
+   "wrote": "nc file of 943 kB"
+  },
+  "RS01SBPS-SF01A-3D-SPKIRA101#raw#9838a3fb": {
+   "date": "2026-11-17",
+   "kind": "raw",
+   "passed": true,
+   "wrote": "dat file of 26.5 MB"
+  },
+  "RS01SBPS-SF01A-4A-NUTNRA101#erddap#d45d154e": {
+   "date": "2026-11-17",
+   "kind": "erddap",
+   "passed": true,
+   "wrote": "csv file of 12 kB"
+  },
+  "RS01SBPS-SF01A-4A-NUTNRA101#gold#e4790305": {
+   "date": "2026-11-17",
+   "kind": "gold",
+   "passed": true,
+   "wrote": "nc file of 22 kB"
+  },
+  "RS01SBPS-SF01A-4A-NUTNRA101#raw#8bee22c8": {
+   "date": "2026-11-17",
+   "kind": "raw",
+   "passed": true,
+   "wrote": "dat file of 4.6 MB"
+  },
+  "RS01SBPS-SF01A-4F-PCO2WA101#erddap#87c67462": {
+   "date": "2026-11-17",
+   "kind": "erddap",
+   "passed": true,
+   "wrote": "csv file of 2 kB"
+  },
+  "RS01SBPS-SF01A-4F-PCO2WA101#gold#30d28b00": {
+   "date": "2026-11-17",
+   "kind": "gold",
+   "passed": true,
+   "wrote": "nc file of 22 kB"
+  },
+  "RS01SBPS-SF01A-4F-PCO2WA101#raw#ab153bb0": {
+   "date": "2026-11-17",
+   "kind": "raw",
+   "passed": true,
+   "wrote": "dat file of 5 kB"
+  },
+  "RS01SLBS-LJ01A-11-OPTAAC103#gold#64654aab": {
+   "date": "2026-11-17",
+   "kind": "gold",
+   "passed": true,
+   "wrote": "nc file of 29 kB"
+  },
+  "RS01SLBS-LJ01A-11-OPTAAC103#raw#66eda559": {
+   "date": "2026-11-17",
+   "kind": "raw",
+   "passed": true,
+   "wrote": "dat file of 14.1 MB"
+  },
+  "RS01SLBS-LJ01A-12-DOSTAD101#erddap#b1a570ce": {
+   "date": "2026-11-17",
+   "kind": "erddap",
+   "passed": true,
+   "wrote": "csv file of 66 kB"
+  },
+  "RS01SLBS-LJ01A-12-DOSTAD101#gold#9cf9e0d4": {
+   "date": "2026-11-17",
+   "kind": "gold",
+   "passed": true,
+   "wrote": "nc file of 137 kB"
+  }
+ }
+}

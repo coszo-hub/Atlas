@@ -14,11 +14,11 @@ class RuntimeContractTests(unittest.TestCase):
         self.assertTrue(manifest["passed"])
         self.assertEqual(manifest["counts"]["collections"], 22)
         self.assertEqual(manifest["counts"]["source_files"], 138)
-        self.assertEqual(manifest["counts"]["node_records"], 62_046)
-        self.assertEqual(manifest["counts"]["nodes"], 60_272)
-        self.assertEqual(manifest["counts"]["chunks"], 37_599)
-        self.assertEqual(manifest["counts"]["edge_records"], 78_504)
-        self.assertEqual(manifest["counts"]["edge_facts"], 77_694)
+        self.assertEqual(manifest["counts"]["node_records"], 61_561)
+        self.assertEqual(manifest["counts"]["nodes"], 59_787)
+        self.assertEqual(manifest["counts"]["chunks"], 37_514)
+        self.assertEqual(manifest["counts"]["edge_records"], 78_182)
+        self.assertEqual(manifest["counts"]["edge_facts"], 77_372)
         self.assertEqual(manifest["counts"]["structured_records"], 156_273)
 
     def test_each_embedding_file_retains_both_roles(self):

@@ -882,7 +882,8 @@ test("a download question naming a type and no place gets every instrument of it
   const DIRECTORY = (await import("../src/asset_directory.json", { with: { type: "json" } })).default;
   const oxygen = typeOnlyInstruments("How to download the oxygen sensor data", DIRECTORY);
   assert.equal(oxygen.length, 13);
-  assert.deepEqual(typeRecipeIds(oxygen), ["recipe_type_dissolved_oxygen", "recipe_RS01SBPS-PC01A-4A-DOSTAD103"]);
+  assert.deepEqual(typeRecipeIds(oxygen), []);   // its recipes were taken out on request (removed_recipes.json)
+  assert.deepEqual(typeRecipeIds(typeOnlyInstruments("How to download the CTD data", DIRECTORY)), ["recipe_type_ctd", "recipe_RS03ASHS-MJ03B-10-CTDPFB304"]);
   // no type word: the classes its words name; "pressure" is the BOTPT, the tidal gauges, the HPIES, A-0-A and SCPR
   const pressure = typeRecipeIds(typeOnlyInstruments("how can I download pressure data", DIRECTORY));
   assert.ok(pressure.includes("recipe_type_self_calibrating_pressure_recorder") && pressure.includes("recipe_type_pressure"));

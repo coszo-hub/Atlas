@@ -126,90 +126,6 @@
   "about": "\\b(?:tmpsf\\w*|tempsfl\\w*|diffuse[- ](?:flow|vent\\w*)|vent (?:fluids?|temperatures?|thermistors?|array)|thermistor (?:arrays?|strings?)|temperature arrays?|hydrothermal|hot springs?|vents?)\\b"
  },
  {
-  "chunk_id": "task_oxygen_saturation",
-  "title": "Compute dissolved oxygen saturation and apparent oxygen utilization (AOU) from an OOI oxygen sensor, fixed or on a profiler",
-  "instruments": null,
-  "task": "\\b(?:saturation|saturated|supersaturat\\w*|percent saturation|solubility|aou|apparent oxygen utili[sz]ation|oxygen utili[sz]ation|o2 ?sol\\w*|(?:through|down|in) the water column)\\b",
-  "about": "\\b(?:oxygen|o2|dissolved oxygen|dosta\\w*|dofst\\w*|optodes?|aou|shallow profilers?|deep profilers?|SF0[13][AB]|DP0[13][AB])\\b"
- },
- {
-  "chunk_id": "task_low_oxygen_days",
-  "title": "Count hypoxic (low-oxygen) days and their runs at a fixed OOI oxygen sensor",
-  "instruments": null,
-  "task": "\\b(?:hypoxi\\w*|anoxi\\w*|low[- ]oxygen|deoxygenat\\w*|dead zones?|threshold|days? (?:below|under)|how many days|(?:below|under) \\d+(?:\\.\\d+)? ?(?:\u00b5mol|umol|micromol|ml)\\w*)\\b",
-  "about": "\\b(?:oxygen|o2|dissolved oxygen|dosta\\w*|dofst\\w*|optodes?|ctdbp\\w*)\\b"
- },
- {
-  "chunk_id": "task_oxygen_minimum_depth",
-  "title": "Find the oxygen minimum zone's depth and its hypoxic layer in an OOI profiler's daily oxygen profiles",
-  "instruments": null,
-  "task": "\\b(?:oxygen[- ]minimum(?: zones?| layers?)?|omz|minimum zones?|o2 minimum|hypoxic (?:layer|boundary|depth)s?|depth of (?:the )?(?:oxygen )?minimum)\\b",
-  "about": "\\b(?:oxygen|o2|dissolved oxygen|dosta\\w*|dofst\\w*|deep profilers?|DP0[13][AB]|omz)\\b"
- },
- {
-  "chunk_id": "task_carbonate_saturation",
-  "title": "Compute aragonite and calcite saturation (\u03a9), DIC and pCO2 from an OOI pH sensor with PyCO2SYS",
-  "instruments": null,
-  "task": "\\b(?:aragonite|calcite|saturation (?:state|horizon)s?|omega|carbonate (?:system|chemistry|ions?|saturation)|co2sys|pyco2sys|dic|dissolved inorganic carbon|alkalinity|ocean acidification|acidification)\\b",
-  "about": "\\b(?:ph|phsen\\w*|sami|carbonate|aragonite|calcite|acidification|alkalinity|omega)\\b"
- },
- {
-  "chunk_id": "task_corrosive_water_days",
-  "title": "Count corrosive-water days (aragonite saturation below 1) at a fixed OOI pH sensor",
-  "instruments": null,
-  "task": "\\b(?:corrosiv\\w*|undersaturat\\w*|days? (?:below|under|with)|how many days|(?:aragonite |omega )?(?:saturation(?: state)? )?(?:below|under|less than) (?:1|one))\\b",
-  "about": "\\b(?:ph|phsen\\w*|sami|carbonate|aragonite|calcite|acidification|alkalinity|omega)\\b"
- },
- {
-  "chunk_id": "task_ph_pco2_crosscheck",
-  "title": "Cross-check an OOI pH sensor against the pCO2 sensor on the same platform",
-  "instruments": null,
-  "task": "\\b(?:cross-?check\\w*|compar\\w*|agree\\w*|disagree\\w*|consisten\\w*|inconsisten\\w*|offsets?|drift\\w*|validat\\w*|against|versus|vs\\.?|sanity check\\w*)\\b",
-  "about": "\\b(?:pco2\\w*|co2|carbon dioxide|ph|phsen\\w*|sami)\\b"
- },
- {
-  "chunk_id": "task_nitrate_profiles",
-  "title": "Plot a shallow profiler's nitrate profiles and section and find the nitracline depth",
-  "instruments": null,
-  "task": "\\b(?:nitraclines?|nutriclines?|nitrate (?:profiles?|sections?|depths?|gradients?|against depth|with depth|vs\\.? depth)|(?:profiles?|sections?) of nitrate)\\b",
-  "about": "\\b(?:nitrate|nutrients?|no3|nutnr\\w*|suna|isus|shallow profilers?|SF0[13][AB])\\b"
- },
- {
-  "chunk_id": "task_chlorophyll_profiles",
-  "title": "Find phytoplankton blooms and the chlorophyll maximum's depth from a shallow profiler's fluorometer",
-  "instruments": null,
-  "task": "\\b(?:profiles?|bloom\\w*|(?:deep |subsurface )?chlorophyll (?:max(?:imum|ima)?|peak|layer)|dcm|scm|integrated chlorophyll|chlorophyll inventory|column chlorophyll|phytoplankton (?:biomass|blooms?)|spring bloom)\\b",
-  "about": "\\b(?:chlorophyll|chl(?:-a)?|fluoromet\\w*|flort\\w*|phytoplankton|algae|algal|blooms?)\\b"
- },
- {
-  "chunk_id": "task_euphotic_depth",
-  "title": "Get the euphotic depth and light attenuation (Kd of PAR) from a shallow profiler's PAR sensor",
-  "instruments": null,
-  "task": "\\b(?:euphotic(?: zone| depth| layer)?|1 ?% (?:light|light level|of (?:the )?(?:surface )?light)|light (?:attenuation|penetration|extinction|profiles?)|attenuation coefficients?|extinction coefficients?|kd(?:\\(?par\\)?)?|compensation depth|how (?:deep|far) (?:does )?(?:the )?(?:sun)?light (?:go|reach|penetrate)\\w*)\\b",
-  "about": "\\b(?:par|parad\\w*|photosynthetic\\w* (?:active|available) radiation|(?:sun)?light|euphotic(?: zone| depth)?)\\b"
- },
- {
-  "chunk_id": "task_spectral_irradiance",
-  "title": "Get Kd at each wavelength (Kd(490) and the rest) from a shallow profiler's spectral irradiance sensor",
-  "instruments": null,
-  "task": "\\b(?:profiles?|kd\\s*\\(?\\s*\\d{3}|kd ?(?:spectr\\w*|at each wavelength|by wavelength)|(?:diffuse )?attenuation (?:coefficients?|spectr\\w*)|spectr(?:al|um|a)(?! irradiance)|wavelengths?|\\d{3} ?nm|water clarity|light (?:attenuation|penetration)|1 ?% (?:depth|light))\\b",
-  "about": "\\b(?:spectral irradiance|irradiance|spkir\\w*|ocr-?50\\d|radiometers?|downwelling (?:spectral )?irradiance|spectir\\w*)\\b"
- },
- {
-  "chunk_id": "task_optaa_spectra",
-  "title": "Get absorption and attenuation spectra, chlorophyll from the 676 nm line height and POC from an OOI AC-S spectrophotometer, with a fouling check",
-  "instruments": null,
-  "task": "\\b(?:absorption|(?:beam )?attenuation|spectra|spectrum|line height|a ?\\(?676\\)?|c ?\\(?660\\)?|poc|particulate organic carbon|cdom|(?:bio)?fouling|fouled|pigments?|scattering correction)\\b",
-  "about": "\\b(?:optaa\\w*|ac-?s|spectrophotometers?|absorption (?:and|&) attenuation|absorption meters?|optical absorption|beam attenuation)\\b"
- },
- {
-  "chunk_id": "task_particle_backscatter",
-  "title": "Map particle backscatter (bbp) through the water column from a deep profiler, with the bottom nepheloid layer",
-  "instruments": null,
-  "task": "\\b(?:(?<!/)backscatter\\w*|bbp|b_?bp|nepheloid(?: layers?)?|(?<!/)turbid\\w*|particles?|particulates?|suspended (?:sediment|matter|particles)|resuspen\\w*|sediment(?: plumes?)?|cloudy|cloudiness)\\b",
-  "about": "\\b(?:deep profilers?|wire[- ]following|wfp|flntu\\w*|flort\\w*|backscatter\\w*|bbp|turbidity|nepheloid|DP0[13][AB]|(?:rs01sbpd|rs03axpd|ce04ospd)\\w*)\\b"
- },
- {
   "chunk_id": "task_mixed_layer_depth",
   "title": "Find a shallow profiler's mixed layer depth and stratification (N\u00b2), profile by profile",
   "instruments": null,
@@ -334,13 +250,6 @@
   "instruments": null,
   "task": "\\b(?:maps?|mapping|diffuse[- ]flow|diffuse discharge|decorrelation|seep\\w*|time ?series|hourly|change\\w*|plot\\w*|figures?|graphs?|read\\w*|load\\w*)\\b",
   "about": "\\b(?:covis\\w*|vent imaging sonar|imaging sonar|COVISA301)\\b"
- },
- {
-  "chunk_id": "task_zplsc_echogram",
-  "title": "Make an echogram from an OOI bio-acoustic sonar (ZPLSC) and compare backscatter by depth between day and night (diel vertical migration)",
-  "instruments": null,
-  "task": "\\b(?:echograms?|echo ?grams?|backscatter\\w*|sv|mvbs|volume backscatter\\w*|scattering layers?|depth bands?|day and night profiles?|deep scattering layers?|depth bands?|day and night profiles?|(?:diel )?vertical migrations?|dvm|zooplankton|fish|krill|biomass|day and night|night and day|plot\\w*|figures?|graphs?)\\b",
-  "about": "\\b(?:zplsc\\w*|ZPLSC[ABC]\\d+|bio-?acoustic\\w*|echo ?sounders?|ek80|ek60|zooplankton sonar|fish finder|sonars?)\\b"
  },
  {
   "chunk_id": "task_hpies_travel_time",

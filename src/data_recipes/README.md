@@ -29,6 +29,8 @@ python src/data_recipes/build_data_recipes.py             # again: failed routes
 
 `--refresh-erddap`, `--refresh-gold`, `--refresh-raw` and `--refresh-portal` re-read one service.
 
+`removed_recipes.json` lists the recipes taken out on request (`removal_request/download_recipes`); the build skips them.
+
 ## The sandbox
 
 `test_recipes.py` runs each recipe's own code with its example timeframe replaced by a short window inside the

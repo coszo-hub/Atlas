@@ -39,6 +39,7 @@ ROOT = Path(__file__).resolve().parents[2]
 BUNDLE = ROOT / "src/atlas_map/public/atlas/sensors.json"
 CACHE = ROOT / "runtime_data/DataRecipes/sources.json"
 OUT = ROOT / "data/DataRecipes"
+REMOVED = Path(__file__).with_name("removed_recipes.json")   # recipes taken out on request (removal_request/): not built
 WORKER_IDS = ROOT / "src/atlas_worker/src/recipe_ids.json"
 TESTS = ROOT / "runtime_data/DataRecipes/tests.json"          # each route's code and test window (test_recipes.py)
 RESULTS = ROOT / "runtime_data/DataRecipes/test_results.json"  # what the sandbox run found
@@ -1113,7 +1114,7 @@ def type_overviews(recipes: list[dict]) -> list[dict]:
     for kind, members in sorted(groups.items()):
         members.sort(key=lambda r: (not r["label"].startswith("RS"), r["label"]))
         kinds = {m["easiest_kind"] for m in members} - ({"planned"} if any(m["easiest_kind"] != "planned" for m in members) else set())
-        common = max(kinds, key=lambda k: sum(m["easiest_kind"] == k for m in members))
+        common = max(sorted(kinds, reverse=True), key=lambda k: sum(m["easiest_kind"] == k for m in members))
         example = min((m for m in members if m["easiest_kind"] == common),
                       key=lambda m: (not m["label"].startswith("RS"), m["label"][9:11] in ("SF", "DP"), "".join(chr(255 - ord(c)) for c in m["until"])))
         label = " ".join(ACRONYMS.get(w, w) for w in kind.split("_"))
@@ -1153,7 +1154,8 @@ def build() -> None:
     src = json.loads(CACHE.read_text())
     sensors = catalogued(json.loads(BUNDLE.read_text())["sensors"])
     results = json.loads(RESULTS.read_text())["results"] if RESULTS.exists() else {}
-    recipes = [r for s in sensors if (r := recipe(s, src, src["retrieved_at"], results))]
+    removed = set(json.loads(REMOVED.read_text()))
+    recipes = [r for s in sensors if (r := recipe(s, src, src["retrieved_at"], results)) and r["chunk_id"] not in removed]
     TESTS.write_text(json.dumps([{k: v for k, v in t.items() if k not in ("summary", "until")} for r in recipes for t in r["tests"]], indent=1))
     overviews = type_overviews(recipes)
     OUT.mkdir(parents=True, exist_ok=True)
