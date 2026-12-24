@@ -1,9 +1,7 @@
 // The Watcher's live layer (GET /v1/watch/live): Nereus's current status for every instrument it tracks, the RS and
-// Endurance cabled arrays, from the one query its Helm page makes (Nereus answers only its own pages' queries; this is
-// src/atlas_watch/nereus_helm.graphql). The map lays it over the daily report (atlas/watch/latest.json), so a sensor
-// that stopped since midnight shows. Cached five minutes; about 475 kB from Nereus, a few kB out.
-export const NEREUS_GRAPHQL = "https://nereus.ooirsn.uw.edu/hasura/v1/graphql";
-export const NEREUS_HELM_QUERY = "query HelmQuery {\n    instruments(order_by: { designator: asc }) {\n      ...HelmInstrumentFragment\n    }\n    nodes(order_by: { designator: asc }) {\n      ...HelmNodeFragment\n    }\n  }\n  fragment HelmInstrumentFragment on instruments {\n    __typename\n    id\n    designator\n    details\n    ipAddress: ip_address\n    operationalStatusCode: operational_status_code\n    alertsAreEnabled: alerts_are_enabled\n    alertStateCode: alert_state_code\n    alertStateEndsAt: alert_state_ends_at\n    dataCheckIsEnabled: data_check_is_enabled\n    pingCheckIsEnabled: ping_check_is_enabled\n    fileCheckIsEnabled: file_check_is_enabled\n    gfdCheckIsEnabled: gfd_check_is_enabled\n    powerCheckIsEnabled: power_check_is_enabled\n    isPiInstrument: is_pi_instrument\n    emsPortType: ems_port_type\n    emsPortNumber: ems_port_number\n    latestDataStatusConnection: latest_data_status_connection {\n      __typename\n      status: data_status {\n        __typename\n        instrumentId: instrument_id\n        code\n        delay\n        endedAt: ended_at\n        checkedAt: checked_at\n      }\n    }\n    latestFileStatusConnection: latest_file_status_connection {\n      __typename\n      status: file_status {\n        __typename\n        instrumentId: instrument_id\n        code\n        checkedAt: checked_at\n      }\n    }\n    latestPingStatusConnection: latest_ping_status_connection {\n      __typename\n      status: ping_status {\n        __typename\n        instrumentId: instrument_id\n        code\n        checkedAt: checked_at\n      }\n    }\n    latestGfdStatusConnection: latest_gfd_status_connection {\n      __typename\n      status: gfd_status {\n        __typename\n        instrumentId: instrument_id\n        code\n        codeHigh: code_high\n        codeLow: code_low\n        valueHigh: value_high\n        valueLow: value_low\n        checkedAt: checked_at\n      }\n    }\n    latestPowerStatusConnection: latest_power_status_connection {\n      __typename\n      status: power_status {\n        __typename\n        instrumentId: instrument_id\n        powerState: power_state\n        current\n        voltage\n        checkedAt: checked_at\n      }\n    }\n    currentDeploymentConnection: current_deployment_connection {\n      __typename\n      deployment {\n        id\n        assetId: asset_id\n        cruiseName: cruise_name\n        number\n        startedAt: started_at\n        endedAt: ended_at\n        latitude\n        longitude\n        depth\n        waterDepth: water_depth\n        notes\n        asset {\n          id\n          description\n          manufacturer\n          model\n          type\n          uid\n          serialNumber: serial_number\n        }\n      }\n    }\n    latestDeploymentConnection: latest_deployment_connection {\n      __typename\n      deployment {\n        id\n        assetId: asset_id\n        cruiseName: cruise_name\n        number\n        startedAt: started_at\n        endedAt: ended_at\n        latitude\n        longitude\n        depth\n        waterDepth: water_depth\n        notes\n        asset {\n          id\n          description\n          manufacturer\n          model\n          type\n          uid\n          serialNumber: serial_number\n        }\n      }\n    }\n  }\n\n  fragment HelmNodeFragment on nodes {\n    __typename\n    id\n    parentId: parent_id\n    designator\n    description\n    ipAddress: ip_address\n    mooringUid: mooring_uid\n    site: site\n    type\n    subtype\n    operationalStatusCode: operational_status_code\n    alertsAreEnabled: alerts_are_enabled\n    alertStateCode: alert_state_code\n    alertStateEndsAt: alert_state_ends_at\n    pingCheckIsEnabled: ping_check_is_enabled\n    powerCheckIsEnabled: power_check_is_enabled\n    emsPortType: ems_port_type\n    emsPortNumber: ems_port_number\n    latestPingStatusConnection: latest_ping_status_connection {\n      __typename\n      status: ping_status {\n        __typename\n        nodeId: node_id\n        code\n        checkedAt: checked_at\n      }\n    }\n    latestPowerStatusConnection: latest_power_status_connection {\n      __typename\n      status: power_status {\n        __typename\n        nodeId: node_id\n        powerState: power_state\n        current\n        voltage\n        checkedAt: checked_at\n      }\n    }\n    currentDeploymentConnection: current_deployment_connection {\n      __typename\n      deployment {\n        id\n        assetId: asset_id\n        cruiseName: cruise_name\n        number\n        startedAt: started_at\n        endedAt: ended_at\n        latitude\n        longitude\n        depth\n        waterDepth: water_depth\n        notes\n        asset {\n          id\n          description\n          manufacturer\n          model\n          type\n          uid\n          serialNumber: serial_number\n        }\n      }\n    }\n    latestDeploymentConnection: latest_deployment_connection {\n      __typename\n      deployment {\n        id\n        assetId: asset_id\n        cruiseName: cruise_name\n        number\n        startedAt: started_at\n        endedAt: ended_at\n        latitude\n        longitude\n        depth\n        waterDepth: water_depth\n        notes\n        asset {\n          id\n          description\n          manufacturer\n          model\n          type\n          uid\n          serialNumber: serial_number\n        }\n      }\n    }\n  }\n";
+// Endurance cabled arrays, summarized by the map gateway on the UW VM (GET /nereus): since late Nov 2026 Nereus answers
+// only inside UW's network, so the Worker cannot ask it. The map lays it over the daily report
+// (atlas/watch/latest.json), so a sensor that stopped since midnight shows. Cached five minutes.
 const LIVE_SECONDS = 300;
 import WATCHLIST from "../../atlas_watch/watchlist.json" with { type: "json" };
 
@@ -59,35 +57,17 @@ export async function highRateLive(now = Date.now(), probes = HIGH_RATE_PROBES) 
   return { checkedAt: new Date(now).toISOString(), sensors };
 }
 
-// Each instrument's operational status, its data check (GOOD, BAD, WARN, UNMONITORED; else its file check, for those
-// Nereus checks only by files), minutes behind, and when Nereus checked.
-export function nereusSummary(data) {
-  const out = {};
-  for (const row of data?.instruments || []) {
-    if (!row?.designator) continue;
-    const status = (kind) => row[`latest${kind}StatusConnection`]?.status || null;
-    const data = row.dataCheckIsEnabled ? status("Data") : null;
-    const file = row.fileCheckIsEnabled ? status("File") : null;
-    const check = data && data.code !== "UNMONITORED" ? { ...data, kind: "data" } : file && file.code !== "UNMONITORED" ? { ...file, kind: "file" } : data || file;
-    out[row.designator] = { operational: row.operationalStatusCode || null, check: check?.code || null, kind: check?.kind || null,
-      delayMin: check?.delay ?? null, checkedAt: check?.checkedAt || null };
-  }
-  return out;
-}
-
 // Nereus's live summary, from the Worker's cache when it is under five minutes old.
-async function nereusLive(ctx) {
+async function nereusLive(env, ctx) {
   const cache = typeof caches !== "undefined" ? caches.default : null;
   const key = new Request("https://rca-atlas.cache/v1/watch/live");
   const cached = cache && await cache.match(key);
   if (cached) return cached.json();
-  const upstream = await fetch(NEREUS_GRAPHQL, {
-    method: "POST", headers: { "content-type": "application/json", "user-agent": "RCA-Atlas-Watcher/1.0" },
-    body: JSON.stringify({ operationName: "HelmQuery", variables: {}, query: NEREUS_HELM_QUERY }), signal: AbortSignal.timeout(20_000),
-  });
-  const result = upstream.ok ? await upstream.json() : null;
-  if (!result?.data) throw new Error(`Nereus ${upstream.status}`);
-  const live = { source: "Nereus", fetchedAt: new Date().toISOString(), instruments: nereusSummary(result.data) };
+  if (!env.ATLAS_MAP_GATEWAY_ORIGIN) throw new Error("live data service is not configured");
+  const upstream = await fetch(`${env.ATLAS_MAP_GATEWAY_ORIGIN.replace(/\/$/, "")}/nereus`,
+    { headers: { accept: "application/json" }, signal: AbortSignal.timeout(30_000) });
+  if (!upstream.ok) throw new Error(`Nereus, by the map gateway: ${upstream.status}`);
+  const live = await upstream.json();
   if (cache) {
     const put = cache.put(key, new Response(JSON.stringify(live), { headers: { "content-type": "application/json", "cache-control": `public, max-age=${LIVE_SECONDS}` } }));
     if (ctx?.waitUntil) ctx.waitUntil(put); else await put;
@@ -116,9 +96,9 @@ async function withHighRate(live, ctx, run) {
   return highRate ? { ...live, highRate } : live;
 }
 
-export async function watchLive(cors, ctx) {
+export async function watchLive(env, cors, ctx) {
   try {
-    const live = await withHighRate(await nereusLive(ctx), ctx, true);
+    const live = await withHighRate(await nereusLive(env, ctx), ctx, true);
     return new Response(JSON.stringify(live), { status: 200, headers: { ...cors, "content-type": "application/json", "cache-control": `public, max-age=${LIVE_SECONDS}` } });
   } catch {
     return new Response(JSON.stringify({ error: { source: "Nereus", message: "Nereus is unreachable just now" } }),
@@ -232,19 +212,19 @@ export async function highRateFor(rows, now = Date.now(), probe = highRateLive) 
   return out;
 }
 
-async function loadWatch(ctx, pick = (rows) => rows) {
+async function loadWatch(env, ctx, pick = (rows) => rows) {
   const report = await fetch(WATCH_REPORT_URL, { signal: AbortSignal.timeout(15_000) }).then((r) => (r.ok ? r.json() : null));
   if (!report?.sensors) return null;
-  const live = await nereusLive(ctx).catch(() => null);
+  const live = await nereusLive(env, ctx).catch(() => null);
   if (!live) return { report, live };
   const cached = await highRateCached(ctx, false).catch(() => null);
   const highRate = cached || await highRateFor(pick(report.sensors)).catch(() => null);
   return { report, live: highRate ? { ...live, highRate } : live };
 }
 
-export async function watchRecords(ctx) {
+export async function watchRecords(env, ctx) {
   try {
-    const w = await loadWatch(ctx);
+    const w = await loadWatch(env, ctx);
     return w ? [watchHit(w.report, w.live)] : [];
   } catch (error) {
     console.error("watcher report failed", error instanceof Error ? error.message : "unknown");
@@ -281,12 +261,12 @@ export function watchSensorHit(report, live, row, now = Date.now()) {
 }
 
 // The Watcher rows of the instruments a status question's live checks named (LIVE-<refdes>, LIVE-OO.<station>).
-export async function watchSensorRecords(liveHits, ctx) {
+export async function watchSensorRecords(liveHits, env, ctx) {
   const ids = new Set((liveHits || []).map((h) => String(h.chunk_id || "").replace(/^LIVE-/, "")).filter(Boolean));
   if (!ids.size) return [];
   try {
     const key = (row) => [row.refdes, row.id, row.id.replace(/^EARTHSCOPE-OO-/, "OO.")];
-    const w = await loadWatch(ctx, (rows) => rows.filter((row) => key(row).some((k) => k && ids.has(k))));
+    const w = await loadWatch(env, ctx, (rows) => rows.filter((row) => key(row).some((k) => k && ids.has(k))));
     if (!w) return [];
     return w.report.sensors.filter((row) => key(row).some((k) => k && ids.has(k))).map((row) => watchSensorHit(w.report, w.live, row));
   } catch (error) {

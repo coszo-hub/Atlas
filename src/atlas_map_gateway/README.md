@@ -9,6 +9,7 @@ Needs the bundle from `atlas_map_data`. Chat needs the Graph-RAG API running; se
 
 | Route | Source | Cache |
 |---|---|---|
+| `GET /nereus` (every instrument's live status, for the Worker's `/v1/watch/live`) | Nereus | 2 min |
 | `GET /status/{refdes}` | Nereus | 2 min |
 | `GET /series/{refdes}/variables` | ERDDAP | 1 h |
 | `GET /series/{refdes}?var&start&end` | ERDDAP (≤31 days, ≤2,000 points) | 5 min |

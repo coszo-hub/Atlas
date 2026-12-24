@@ -51,6 +51,25 @@ class Deps:
     qaqc_modified: Callable[[str], str | None] = head_last_modified
 
 
+def nereus_summary(instruments: list[dict]) -> dict:
+    """Each instrument's operational status, its data check (GOOD, BAD, WARN, UNMONITORED; else its file check, for
+    those Nereus checks only by files), minutes behind, and when Nereus checked."""
+    out = {}
+    for row in instruments:
+        def check_of(kind):
+            if not row.get(f"{kind}CheckIsEnabled"):
+                return None
+            found = (row.get(f"latest{kind.title()}StatusConnection") or {}).get("status")
+            return {**found, "kind": kind} if found else None
+        if not row.get("designator"):
+            continue
+        checks = [c for c in (check_of("data"), check_of("file")) if c]
+        check = next((c for c in checks if c.get("code") != "UNMONITORED"), checks[0] if checks else {})
+        out[row["designator"]] = {"operational": row.get("operationalStatusCode"), "check": check.get("code"),
+                                  "kind": check.get("kind"), "delayMin": check.get("delay"), "checkedAt": check.get("checkedAt")}
+    return out
+
+
 def not_found(source: str, message: str) -> JSONResponse:
     return JSONResponse(errors.body(source, message), status_code=404)
 
@@ -73,6 +92,19 @@ def create_app(settings: Settings, deps: Deps, on_shutdown: Callable[[], None] |
     @app.get("/health")
     def health():
         return {"ok": True}
+
+    @app.get("/nereus")
+    def nereus():
+        """Every instrument's live Nereus status in one answer, for the Worker's Watcher layer: Nereus answers only
+        inside UW's network, where this gateway runs and the Worker does not."""
+        def fetch():
+            with limiter.slot("Nereus"):
+                res = call_toolkit("Nereus", lambda: deps.nereus.inventory(include_non_rca=True))
+            if not res.get("instruments") or EVIDENCE_MODES.get(res.get("evidence_mode")) != "live":
+                raise errors.UpstreamError("Nereus", "no live answer")
+            return {"source": "Nereus", "fetchedAt": deps.now().strftime("%Y-%m-%dT%H:%M:%SZ"),
+                    "instruments": nereus_summary(res["instruments"])}
+        return cache.get_or_set("nereus", STATUS_TTL, fetch)
 
     @app.get("/status/{refdes}")
     def status(refdes: str):

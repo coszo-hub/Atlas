@@ -19,6 +19,9 @@ class FakeNereus:
             raise self.exc
         return self.response
 
+    def inventory(self, include_non_rca=False):
+        return self.instrument_status("*")
+
 
 class FakeQAQC:
     def __init__(self, response):

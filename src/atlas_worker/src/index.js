@@ -1002,7 +1002,7 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
     if (request.method === "GET" && url.pathname === "/health") return response({ status: "ok" }, 200, cors);
     if (request.method === "GET" && url.pathname.startsWith("/v1/live/")) return proxyLiveData(env, url, cors);
-    if (request.method === "GET" && url.pathname === "/v1/watch/live") return watchLive(cors, ctx);
+    if (request.method === "GET" && url.pathname === "/v1/watch/live") return watchLive(env, cors, ctx);
     if (request.method !== "POST" || url.pathname !== "/v1/answer") return response({ error: "not found" }, 404, cors);
     if (!validOrigin(origin, env)) return response({ error: "origin not allowed" }, 403, cors);
     const body = await readJson(request);
@@ -1068,7 +1068,7 @@ export default {
       if (isAssetQuestion(query)) context.assets = await assetRecords(query, env);
       if (namedCruises(query).length || asksCruiseDocuments(query)) context.cruise = await cruiseRecords(query, env);
       if (isOrientationQuestion(query)) context.orientation = await orientationRecords(query, env);
-      if (isWatchQuestion(query)) context.watch = await watchRecords(ctx);
+      if (isWatchQuestion(query)) context.watch = await watchRecords(env, ctx);
       if (asksHys14Clock(query)) context.clock = [hys14ClockRecord()];   // HYS14's timing error, with its dates
       if (asksPrestIssues(query)) context.prest = [prestIssuesRecord()];   // the PREST gauges' outages, timing and jumps
       // Download recipes reach the evidence only through the data access lookup: in the general results they named
@@ -1103,7 +1103,7 @@ export default {
       else if (!context.inventory?.length) context.fulltext = await fullTextPassages(context, query, env);
       if (isStatusQuestion(query)) context.live = await liveStatuses(selectedEvidenceHits(context, query), query, env, context.hits);
       // What the named instruments' data show over the 24 hours (the Watcher), before the live check's Nereus status.
-      if (context.live?.length) context.watch = [...(context.watch || []), ...await watchSensorRecords(context.live, ctx)];
+      if (context.live?.length) context.watch = [...(context.watch || []), ...await watchSensorRecords(context.live, env, ctx)];
       context.hits = withPlaces(context.hits, context.fulltext);
       const evidenceHits = selectedEvidenceHits(context, query);
       const task = (context.access || []).find((hit) => hit.collection_id === TASK_COLLECTION);

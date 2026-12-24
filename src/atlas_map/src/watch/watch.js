@@ -2,7 +2,7 @@ import { atlasUrl } from "../data/bundle.js";
 import { ATLAS_WORKER } from "../api/gateway.js";
 
 // The Watcher: which sensors stopped recording. The daily report (atlas/watch/latest.json, written each UTC day by the
-// coszo-hub.github.io workflow from src/atlas_watch/check.py) grades the day before; Nereus's live status (the Worker's
+// UW VM's cron, src/atlas_watch/run_on_vm.sh) grades the day before; Nereus's live status (the Worker's
 // /v1/watch/live) is laid over it, so a sensor that stopped since midnight shows now.
 //   gaps      recording, with a gap longer than normal for it (yellow)
 //   diverted  the Navy's diversion of the high-rate data: 8 Hz seismic data reaching EarthScope without the 200 Hz, and

@@ -1,24 +1,25 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { nereusSummary, NEREUS_HELM_QUERY, isWatchQuestion, currentState, watchHit, watchSensorHit, highRateLive, highRateFor, HIGH_RATE_PROBES } from "../src/watch.js";
+import { watchLive, isWatchQuestion, currentState, watchHit, watchSensorHit, highRateLive, highRateFor, HIGH_RATE_PROBES } from "../src/watch.js";
 import { liveStatusHit } from "../src/helpers.js";
 
-test("the Watcher's live layer: each instrument's operational status and its data check, else its file check", () => {
-  const status = (code, delay = null) => ({ status: { code, delay, checkedAt: "2026-11-16T18:30:00Z" } });
-  const out = nereusSummary({ instruments: [
-    { designator: "RS01SLBS-MJ01A-06-PRESTA101", operationalStatusCode: "OPERATIONAL", dataCheckIsEnabled: true, fileCheckIsEnabled: true,
-      latestDataStatusConnection: status("GOOD", 7.3), latestFileStatusConnection: status("GOOD") },
-    { designator: "RS03CCAL-MJ03F-05-BOTPTA301", operationalStatusCode: "FAILED", dataCheckIsEnabled: true, fileCheckIsEnabled: true,
-      latestDataStatusConnection: status("UNMONITORED"), latestFileStatusConnection: status("UNMONITORED") },
-    { designator: "RS01SBPS-PC01A-4A-CTDPFA103", operationalStatusCode: "OPERATIONAL", dataCheckIsEnabled: false, fileCheckIsEnabled: true,
-      latestFileStatusConnection: status("BAD", 2000) },
-    { designator: "CE02SHBP-MJ01C-08-CAMDSB107", operationalStatusCode: "OPERATIONAL" },
-  ] });
-  assert.deepEqual(out["RS01SLBS-MJ01A-06-PRESTA101"], { operational: "OPERATIONAL", check: "GOOD", kind: "data", delayMin: 7.3, checkedAt: "2026-11-16T18:30:00Z" });
-  assert.equal(out["RS03CCAL-MJ03F-05-BOTPTA301"].check, "UNMONITORED");
-  assert.deepEqual([out["RS01SBPS-PC01A-4A-CTDPFA103"].check, out["RS01SBPS-PC01A-4A-CTDPFA103"].kind], ["BAD", "file"]);
-  assert.equal(out["CE02SHBP-MJ01C-08-CAMDSB107"].check, null);
-  assert.match(NEREUS_HELM_QUERY, /^query HelmQuery/m);
+test("the live layer comes from the map gateway, which can reach Nereus; an unreachable gateway or Nereus is a 503", async (t) => {
+  const asked = [];
+  const env = { ATLAS_MAP_GATEWAY_ORIGIN: "https://gateway.example/" };
+  const summary = { source: "Nereus", fetchedAt: "2026-12-24T21:00:00Z", instruments: { R: { operational: "OPERATIONAL", check: "GOOD" } } };
+  let status = 200;
+  t.mock.method(globalThis, "fetch", async (url) => {
+    asked.push(String(url));
+    return String(url).startsWith("https://gateway.example") ? new Response(JSON.stringify(summary), { status }) : new Response("", { status: 404 });
+  });
+  const ok = await watchLive(env, {}, null);
+  assert.equal(ok.status, 200);
+  assert.deepEqual((await ok.json()).instruments, summary.instruments);
+  assert.equal(asked[0], "https://gateway.example/nereus");
+  assert.ok(!asked.some((url) => url.includes("nereus.ooirsn")));
+  status = 502;
+  assert.equal((await watchLive(env, {}, null)).status, 503);
+  assert.equal((await watchLive({}, {}, null)).status, 503);
 });
 
 test("which questions get the Watcher report", () => {

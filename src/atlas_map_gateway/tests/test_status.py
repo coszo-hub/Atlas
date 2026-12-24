@@ -30,6 +30,31 @@ class StatusTest(unittest.TestCase):
                                     "evidenceMode": "live", "source": "Nereus",
                                     "sourceUrl": "https://nereus.ooirsn.uw.edu/hasura/v1/graphql"})
 
+    def test_every_instruments_live_status(self):
+        def status(code, delay=None):
+            return {"status": {"code": code, "delay": delay, "checkedAt": "2026-11-16T18:30:00Z"}}
+        rows = [
+            {"designator": "A", "operationalStatusCode": "OPERATIONAL", "dataCheckIsEnabled": True, "fileCheckIsEnabled": True,
+             "latestDataStatusConnection": status("GOOD", 7.3), "latestFileStatusConnection": status("BAD")},
+            {"designator": "B", "operationalStatusCode": "FAILED", "dataCheckIsEnabled": True, "fileCheckIsEnabled": True,
+             "latestDataStatusConnection": status("UNMONITORED"), "latestFileStatusConnection": status("UNMONITORED")},
+            {"designator": "C", "operationalStatusCode": "OPERATIONAL", "dataCheckIsEnabled": False, "fileCheckIsEnabled": True,
+             "latestDataStatusConnection": status("GOOD"), "latestFileStatusConnection": status("BAD", 2000)},
+            {"designator": "D", "operationalStatusCode": "OPERATIONAL", "ipAddress": "10.0.0.1"}]
+        r = self.client(FakeNereus({**OK, "instruments": rows})).get("/nereus").json()
+        self.assertEqual((r["source"], r["fetchedAt"]), ("Nereus", "2026-09-23T12:00:00Z"))
+        self.assertEqual(r["instruments"]["A"], {"operational": "OPERATIONAL", "check": "GOOD", "kind": "data", "delayMin": 7.3,
+                                                 "checkedAt": "2026-11-16T18:30:00Z"})
+        self.assertEqual((r["instruments"]["B"]["check"], r["instruments"]["C"]["check"], r["instruments"]["C"]["kind"]),
+                         ("UNMONITORED", "BAD", "file"))
+        self.assertEqual(r["instruments"]["D"], {"operational": "OPERATIONAL", "check": None, "kind": None, "delayMin": None,
+                                                 "checkedAt": None})
+
+    def test_every_instruments_status_is_502_without_a_live_answer(self):
+        for res in ({**OK, "evidence_mode": "snapshot_fallback"}, {**OK, "instruments": []},
+                    {"ok": False, "error": {"type": "nereus_unavailable", "message": "timed out"}}):
+            self.assertEqual(self.client(FakeNereus(res)).get("/nereus").status_code, 502)
+
     def test_unknown_refdes_is_404_without_upstream_call(self):
         n = FakeNereus(OK)
         r = self.client(n).get("/status/RS99XXXX-XX000-00-NOPE00000")
