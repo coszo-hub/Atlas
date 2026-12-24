@@ -59,3 +59,18 @@ src/atlas_ui/dist/
 /src/atlas_map/playwright-report/
 /src/atlas_map/e2e/screens/
 /src/atlas_worker/eval/*_results.json
+
+# Eval questions and answer keys stay on this machine (not on GitHub): the question bank's keys and train/blind sets,
+# the eval scripts that hold their questions and expected answers, and their results.
+/src/question_bank/authored/
+/src/question_bank/blind/
+/src/question_bank/*.jsonl
+/src/question_bank/past_questions.json
+/src/atlas_worker/eval/task_questions.json
+/src/atlas_worker/eval/*.json
+/src/atlas_worker/eval/asset_eval.py
+/src/atlas_worker/eval/literature_content_eval.py
+/src/atlas_worker/eval/literature_eval.py
+/src/atlas_worker/eval/shorthand_eval.py
+/src/atlas_worker/eval/task_code_eval.py
+/src/model_eval/datasets/
