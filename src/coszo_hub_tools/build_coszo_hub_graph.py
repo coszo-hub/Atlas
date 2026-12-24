@@ -43,6 +43,34 @@ REPO_SUMMARIES = {
     "dive-index-hindcast": "CAWCR wave and wind hindcast workflow for the seasonal probability of suitable and persistent ROV dive conditions at four published COSZO sites.",
     "sea-water-velocity": "VEL3D acquisition, conversion, StationXML, gap detection, and timing diagnostics; the normalized corpus and default tools retain the RCA Series B outputs.",
 }
+# Markdown read as text: each repository's READMEs and method notes, from origin/main when it has been fetched (else
+# the checkout), split at their headings. Agent working notes (CLAUDE_RESUME, TODO and plan files) and the VM setup
+# handoff are left out.
+REPO_DOCS = {
+    "absolute-seafloor-pressure": ["README.md", "PREST-data-collection/README.md"],
+    "chronfix": ["README.md", "examples/HYS14/README.md"],
+    "dive-index-hindcast": ["README.md"],
+    "sea-water-velocity": ["README.md", "VEL3D-data-collection/README.md", "VEL3D-data-collection/OOI_channel_codes.md"],
+}
+# HYS14's method notes are in the chronos repository, which chronfix's README points to; --chronos-docs reads them.
+CHRONOS_DOCS = ["HYS14 — Correction Method.md", "HYS14 — Timing Diagnostic.md"]
+SECTION_WORDS = 400
+
+# HYS14's timing error and its dates, from Chronfix's v4 clock model (re-run 19 Nov 2026): the hourly offset is over
+# 0.01 s from 13 Aug 2022, three days after the OBS was deployed, to 8 May 2025, and zero from 9 May 2025 to the
+# model's end (1 May 2026).
+HYS14_TIMING = (
+    "HYS14 timing error (clock drift), 10 August 2022 to 8 May 2025. The clock of the ocean-bottom seismometer (OBS) "
+    "at HYS14, Southern Hydrate Ridge summit (OOI RS01SUM1, network OO), drifted, so the seismometer's timestamps were "
+    "wrong by up to about 50 seconds. The timing error began with the OBS's deployment on 10 August 2022 and lasted to "
+    "8 May 2025; from 9 May 2025 the clock is right (checked to 1 May 2026). Between resyncs the clock drifted "
+    "steadily, about 0.1 to 0.3 s per day, and it was resynced about 30 times (33 clock breaks in the model); the "
+    "largest offsets were about 50 s, on 24 October 2022 and in May 2023. A positive offset means HYS14's timestamps "
+    "are late against UTC. The timing error affects every channel of this seismometer, which share its clock, and not "
+    "HYS14's PREST pressure gauge or VEL3D current meter. COSZO's Chronfix measured the drift hour by hour by "
+    "cross-correlating ambient noise between HYS14 and HYS12 (checked against HYSB1) on the MHZ channel, and corrects "
+    "HYS14's MiniSEED; corrected, HYS14 agrees with HYS12 to about 0.06 s hour by hour (model v4, 19 November 2026)."
+)
 
 
 def write_jsonl(path: Path, rows: list[dict]) -> None:
@@ -84,7 +112,50 @@ def edge(identifier: str, source: str, target: str, predicate: str, repo: str, c
             "repository": repo, "commit_sha": commit_sha}
 
 
-def build(repository_root: Path, output_dir: Path) -> dict:
+def doc_source(repo: Path, rel: str) -> tuple[str, str] | None:
+    """A Markdown file's text and commit: origin/main's when fetched, else the checkout's."""
+    for ref in ("origin/main", "HEAD"):
+        try:
+            text = subprocess.check_output(["git", "-C", str(repo), "show", f"{ref}:{rel}"], text=True, timeout=20, stderr=subprocess.DEVNULL)
+            sha = subprocess.check_output(["git", "-C", str(repo), "rev-parse", ref], text=True, timeout=20).strip()
+            return text, sha
+        except Exception:
+            continue
+    path = repo / rel
+    return (path.read_text(encoding="utf-8"), "") if path.exists() else None
+
+
+def md_sections(text: str, words: int = SECTION_WORDS) -> list[tuple[str, str]]:
+    """A Markdown document as (heading path, body) pieces: split at its headings, a long section at its paragraphs.
+    An image keeps its alt text; a section of a few words is dropped."""
+    text = re.sub(r"!\[([^\]]*)\]\([^)]*\)", lambda m: f"(Figure: {m.group(1)})" if m.group(1) else "", text)
+    path, body, out, fence = [], [], [], False
+
+    def flush():
+        paragraphs, piece = re.split(r"\n\s*\n", "\n".join(body).strip()), []
+        for para in paragraphs:
+            if piece and len(" ".join(piece + [para]).split()) > words:
+                out.append((" > ".join(path), "\n\n".join(piece))); piece = []
+            piece.append(para)
+        if piece and len(" ".join(piece).split()) >= 8:
+            out.append((" > ".join(path), "\n\n".join(piece)))
+        body.clear()
+
+    for line in text.splitlines():
+        if line.lstrip().startswith("```"):
+            fence = not fence
+        heading = None if fence else re.match(r"(#{1,4})\s+(.*?)\s*#*\s*$", line)
+        if heading:
+            flush()
+            level = len(heading.group(1))
+            path[:] = path[:level - 1] + [heading.group(2).strip()]
+        else:
+            body.append(line)
+    flush()
+    return out
+
+
+def build(repository_root: Path, output_dir: Path, chronos_docs: Path | None = None) -> dict:
     generated = datetime.now(UTC).isoformat().replace("+00:00", "Z")
     output_dir.mkdir(parents=True, exist_ok=True)
     figures_dir = output_dir / "figures"
@@ -137,7 +208,8 @@ def build(repository_root: Path, output_dir: Path) -> dict:
         ("artifact-schema:coszo:netcdf", "DataArtifactType", "OOI NetCDF", "Optional raw OOI response retained for audit and historical backfill.", "absolute-seafloor-pressure", {"format": "NetCDF"}),
         ("artifact-schema:coszo:chronfix-bundle", "DataArtifactType", "Chronfix correction bundle", "Aligned hourly timestamps and cleaned clock errors plus trigger-period indices.", "chronfix", {"required_files": ["hour_times.npy", "delta_t_hourly_clean.npy", "trigger_periods.csv"]}),
         ("artifact-schema:coszo:dive-index-report", "DataArtifactType", "Dive Index hindcast report", "Sixteen-page PDF containing four climatology plots for each of four published sites.", "dive-index-hindcast", {"pages": 16, "format": "PDF upstream; PNG pages in Graph-RAG"}),
-        ("instrument:OO:HYS14:OBS", "Instrument", "HYS14 Hydrate Ridge OBS", "The one HYS14 ocean-bottom seismometer instrument whose clock error is represented by the bundled Chronfix model. The same instrument clock drives all of its channels.", "chronfix", {"network": "OO", "station": "HYS14", "instrument_type": "OBS", "instrument_id": "OO.HYS14.OBS", "correction_scope": "all channels on this OBS clock; not PREST or VEL3D"}),
+        ("instrument:OO:HYS14:OBS", "Instrument", "HYS14 Hydrate Ridge OBS", "The one HYS14 ocean-bottom seismometer instrument whose clock error (a timing error, clock drift of up to about 50 s, 10 August 2022 to 8 May 2025) is represented by the bundled Chronfix model. The same instrument clock drives all of its channels.", "chronfix", {"network": "OO", "station": "HYS14", "instrument_type": "OBS", "instrument_id": "OO.HYS14.OBS", "correction_scope": "all channels on this OBS clock; not PREST or VEL3D", "timing_error_from": "2022-08-10", "timing_error_to": "2025-05-08"}),
+        ("issue:hys14:timing-error", "DataQualityIssue", "HYS14 seismometer timing error (clock drift), 2022-2025", HYS14_TIMING, "chronfix", {"station": "HYS14", "instrument_id": "OO.HYS14.OBS", "from": "2022-08-10", "to": "2025-05-08", "peak_offset_s": 49.9, "peak_at": "2022-10-24", "resync_intervals": 33, "affected": "all OBS channels; not PREST or VEL3D", "model": "Chronfix v4, 2026-11-19"}),
         ("stream:OO:HYS14::MHZ", "DataStream", "OO.HYS14..MHZ", "The 8 Hz vertical seismic stream used to derive and validate the bundled HYS14 Chronfix model. MHZ supplies the evidence; the fitted clock error applies to other channels on the same OBS instrument.", "chronfix", {"network": "OO", "station": "HYS14", "location": "", "channel": "MHZ", "role": "derivation_and_validation"}),
         ("policy:hys14:chronfix-routing", "RoutingPolicy", "HYS14 Chronfix routing", "Every HYS14 question discloses that one OBS instrument has a known clock correction. Shifts apply to apparent timestamps on any channel sharing that OBS clock; PREST, VEL3D, other instruments, and already-corrected UTC remain unchanged.", "chronfix", {"aliases": ["HYS14", "RS01SUM1", "Hydrate Summit"], "affected_instrument": "OO.HYS14.OBS", "derivation_channel": "MHZ", "automatic_context": True, "refresh_before_use": True}),
     ]
@@ -205,6 +277,8 @@ def build(repository_root: Path, output_dir: Path) -> dict:
         edge("edge:chronfix:consumes:bundle", f"repo:coszo-hub:chronfix@{commits['chronfix']}", "artifact-schema:coszo:chronfix-bundle", "CONSUMES", "chronfix", commits["chronfix"]),
         edge("edge:chronfix:produces:mseed", f"repo:coszo-hub:chronfix@{commits['chronfix']}", "artifact-schema:coszo:miniseed", "PRODUCES", "chronfix", commits["chronfix"]),
         edge("edge:chronfix:corrects:hys14-obs", "artifact-schema:coszo:chronfix-bundle", "instrument:OO:HYS14:OBS", "CORRECTS_CLOCK_OF", "chronfix", commits["chronfix"]),
+        edge("edge:hys14-obs:has-issue:timing", "instrument:OO:HYS14:OBS", "issue:hys14:timing-error", "HAS_DATA_QUALITY_ISSUE", "chronfix", commits["chronfix"]),
+        edge("edge:chronfix:corrects:hys14-timing", "artifact-schema:coszo:chronfix-bundle", "issue:hys14:timing-error", "CORRECTS", "chronfix", commits["chronfix"]),
         edge("edge:chronfix:validated:mhz", "instrument:OO:HYS14:OBS", "stream:OO:HYS14::MHZ", "MODEL_DERIVED_AND_VALIDATED_WITH", "chronfix", commits["chronfix"]),
         edge("edge:hys14-policy:uses:bundle", "policy:hys14:chronfix-routing", "artifact-schema:coszo:chronfix-bundle", "USES", "chronfix", commits["chronfix"]),
         edge("edge:hys14-policy:targets:obs", "policy:hys14:chronfix-routing", "instrument:OO:HYS14:OBS", "AUTO_APPLIES_TO_ALL_CHANNELS_OF", "chronfix", commits["chronfix"]),
@@ -249,6 +323,35 @@ def build(repository_root: Path, output_dir: Path) -> dict:
                                       "from": tid, "to": f"source:earthscope:fdsn:{index}",
                                       "predicate": "DOCUMENTED_BY", "evidence_url": source["url"],
                                       "repository": None, "commit_sha": None})
+
+    documents = []
+    sources = [(repo, rel, doc_source(repository_root / repo, rel)) for repo, rels in REPO_DOCS.items() for rel in rels]
+    if chronos_docs:
+        sources += [("chronfix", f"chronos/docs/{name}", ((chronos_docs / name).read_text(encoding="utf-8"), ""))
+                    for name in CHRONOS_DOCS if (chronos_docs / name).exists()]
+    for repo, rel, found in sources:
+        if not found:
+            continue
+        text, sha = found
+        external = rel.startswith("chronos/")
+        url = (f"https://github.com/coszo-hub/{repo}" if external
+               else f"https://github.com/coszo-hub/{repo}/blob/{sha or commits[repo]}/{rel}")
+        name = Path(rel).stem if external else f"{repo} {rel}"
+        did = f"document:coszo-hub:{repo}:{rel}"
+        doc = graph_record(did, "Document", name, f"{'Method notes' if external else 'Markdown documentation'} of the {repo} repository: {rel}.",
+                           repo, sha or commits[repo], {"path": rel, "byte_size": len(text.encode())}, ["COSZO", "RCA", "documentation"])
+        doc["source_url"] = url
+        documents.append(doc)
+        relationships.append(edge(f"edge:{did}:documents", did, f"repo:coszo-hub:{repo}@{commits[repo]}", "DOCUMENTS", repo, commits[repo]))
+        if repo == "chronfix":
+            relationships.append(edge(f"edge:{did}:about:hys14", did, "instrument:OO:HYS14:OBS", "ABOUT", repo, commits[repo]))
+        intro = f"From {name} (COSZO Hub, {repo})" if external else f"From the {repo} repository's {rel} (COSZO Hub)"
+        for index, (heading, body) in enumerate(md_sections(text), 1):
+            chunks.append({"id": f"chunk:{did}:{index:03d}", "type": "text_chunk",
+                           "title": f"{name}: {heading}" if heading else name,
+                           "text": f"{intro}{', section ' + heading if heading else ''}.\n\n{body}",
+                           "entity_ids": [did, f"repo:coszo-hub:{repo}@{commits[repo]}"], "repository": repo,
+                           "commit_sha": sha or commits[repo], "source_url": url})
 
     metrics, diagnostics, figure_records, artifact_records = [], [], [], []
     roots = {
@@ -319,6 +422,7 @@ def build(repository_root: Path, output_dir: Path) -> dict:
             copied_figures.append({"repository": "dive-index-hindcast", "path": page.relative_to(output_dir).as_posix(), "sha256": sha256(page), "byte_size": page.stat().st_size})
 
     write_jsonl(output_dir / "repositories.jsonl", repositories)
+    write_jsonl(output_dir / "documents.jsonl", documents)
     write_jsonl(output_dir / "tools.jsonl", tool_records)
     write_jsonl(output_dir / "entities.jsonl", entities + artifact_records)
     write_jsonl(output_dir / "relationships.jsonl", relationships)
@@ -333,6 +437,11 @@ This corpus covers four computational repositories from `coszo-hub`: absolute
 seafloor pressure, Chronfix, Dive Index hindcast, and sea-water velocity.  The
 website repository is intentionally excluded because its content is already in
 the existing COSZO website corpus.
+
+The repositories' READMEs and method notes are searchable text, split at their
+headings (`documents.jsonl` lists them); agent working notes are left out.
+HYS14's timing error has its own record, with its dates (10 August 2022 to 8 May
+2025) from Chronfix's clock model.
 
 The JSONL files contain repository/tool descriptions, graph entities and
 relationships, normalized CSV observations, parsed diagnostic text, and figure
@@ -380,7 +489,7 @@ code belong under `source_material/repositories/coszo-hub`, outside `data`.
         "scope": "COSZO Hub computational repositories; RCA defaults; published Dive Index sites retained",
         "excluded_repository": "coszo-hub.github.io (duplicate of existing coszo.org corpus)",
         "repository_commits": commits,
-        "counts": {"repositories": len(repositories), "tools": len(tool_records),
+        "counts": {"repositories": len(repositories), "documents": len(documents), "tools": len(tool_records),
                    "entities": len(entities) + len(artifact_records), "relationships": len(relationships),
                    "chunks": len(chunks), "metrics": len(metrics), "diagnostics": len(diagnostics),
                    "figure_records": len(figure_records), "copied_figures": len(copied_figures)},
@@ -402,8 +511,10 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--repository-root", type=Path, required=True)
     parser.add_argument("--output-dir", type=Path, required=True)
+    parser.add_argument("--chronos-docs", type=Path, help="the chronos repository's docs folder, for HYS14's method notes")
     args = parser.parse_args()
-    print(json.dumps(build(args.repository_root.resolve(), args.output_dir.resolve()), indent=2))
+    print(json.dumps(build(args.repository_root.resolve(), args.output_dir.resolve(),
+                           args.chronos_docs.resolve() if args.chronos_docs else None), indent=2))
 
 
 if __name__ == "__main__":
