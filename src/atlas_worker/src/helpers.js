@@ -437,7 +437,10 @@ export function isStatusQuestion(question) {
   const q = String(question || "").toLowerCase();
   // "Since when has it been recording?" asks for its history, not whether it records now.
   if (DATE_RANGE.test(q)) return false;
-  return /\b(?:operational|operating|working|online|offline|running|functioning|status|down|broken|healthy|recording|transmitting|streaming)\b/.test(q);
+  if (/\b(?:operational|operating|working|online|offline|running|functioning|status|down|broken|healthy|recording|transmitting|streaming)\b/.test(q)) return true;
+  // "Are there gaps in the BOTPT data at the central caldera?": its live check and the Watcher's row say it stopped on
+  // 28 Oct 2026, which Gemma, without them, said the evidence did not state. Not how to fill or handle gaps.
+  return /\b(?:gaps?|outages?|stopped|missing data|data loss)\b/.test(q) && !/\b(?:fill\w*|interpolat\w*|handl\w*|how (?:do|to|can|should|does))\b/.test(q);
 }
 // A question about the span of an instrument's data: its deployments answer it (the asset records), not the period a
 // download service happens to hold, which Gemma gave instead (ERDDAP from 2015-04-01 for a CTD deployed in 2014).

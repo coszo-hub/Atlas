@@ -1310,3 +1310,9 @@ test("a question about the PREST gauges' data problems gets their known issues; 
   assert.match(r.text, /does not affect the Hydrate Ridge PREST/);
   assert.equal(r.citations[0].url, "https://github.com/coszo-hub/absolute-seafloor-pressure");
 });
+
+test("a question about gaps or outages in a sensor's data is a status question; how to fill or handle gaps is not", async () => {
+  const { isStatusQuestion } = await import("../src/helpers.js");
+  for (const q of ["Are there gaps in the BOTPT data at the central caldera?", "Has the CTD at Slope Base stopped?", "Any outages at Axial?"]) assert.ok(isStatusQuestion(q), q);
+  for (const q of ["How do I fill gaps in CTD data?", "How does the script handle gaps?", "What is the PREST?"]) assert.ok(!isStatusQuestion(q), q);
+});
