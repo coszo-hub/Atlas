@@ -153,13 +153,15 @@ class AccessTest(unittest.TestCase):
         self.assertEqual(len(ext["warnings"]), 3)   # ERDDAP, QA/QC, EarthScope
 
     def test_refresh_qaqc_parses_refdes_from_plot_paths(self):
+        # Oregon Offshore's cabled profiler moorings are the RCA's to show; an uncabled Endurance mooring is not.
         paths = ["RS03AXPS/RS03AXPS-PC03A-4A-CTDPFA303_temperature_week_none_full.png",
-                 "CE04OSPS/CE04OSPS-SF01B-2A-CTDPFA107_salinity_day_none_full.png"]
+                 "CE04OSPS/CE04OSPS-SF01B-2A-CTDPFA107_salinity_day_none_full.png",
+                 "CE01ISSM/CE01ISSM-MFD37-03-CTDBPC000_salinity_day_none_full.png"]
         with tempfile.TemporaryDirectory() as d:
             n = access.refresh_qaqc(Path(d), paths)
             saved = json.loads((Path(d) / "qaqc_refdes.json").read_text())
-        self.assertEqual(n, 1)
-        self.assertEqual(saved["refdes"], ["RS03AXPS-PC03A-4A-CTDPFA303"])
+        self.assertEqual(n, 2)
+        self.assertEqual(saved["refdes"], ["CE04OSPS-SF01B-2A-CTDPFA107", "RS03AXPS-PC03A-4A-CTDPFA303"])
 
 
 if __name__ == "__main__":

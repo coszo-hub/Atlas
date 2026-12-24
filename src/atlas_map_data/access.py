@@ -179,9 +179,11 @@ def load_external(runtime: Path) -> dict:
     return out
 
 
-# The RCA's own sites (RS...) and the Coastal Endurance benthic packages it powers (CE04OSBP, CE02SHBP), whose
-# instruments the inventory takes from the official OOI site inventory.
-CABLED_PREFIXES = ("RS", "CE04OSBP", "CE02SHBP")
+# The RCA's own sites (RS...) and the Coastal Endurance sites it powers: the benthic packages (CE04OSBP, CE02SHBP) and
+# Oregon Offshore's cabled shallow profiler and deep profiler moorings (CE04OSPS, CE04OSPD), whose instruments the
+# inventory takes from the official OOI site inventory. Without the moorings their 19 ERDDAP datasets went unlisted and
+# their cards showed no series.
+CABLED_PREFIXES = ("RS", "CE04OSBP", "CE02SHBP", "CE04OSPS", "CE04OSPD")
 
 
 def refresh_erddap(runtime: Path, urlopen=urllib.request.urlopen) -> int:
