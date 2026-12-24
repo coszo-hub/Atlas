@@ -1251,6 +1251,31 @@ function namedSpans(question) {
   return spans;
 }
 
+// The RCA's yearly maintenance cruises (VISIONS) whose plans and reports the cruise_documents collection holds
+// (build_cruise_documents.py), by year.
+export const RCA_CRUISES = { 2013: ["TN299"], 2014: ["TN313"], 2015: ["TN326"], 2016: ["SKQ201610S"], 2017: ["RR1713", "RR1714", "RR1715"],
+  2018: ["RR1812"], 2019: ["AT42-12"], 2020: ["TN382"], 2021: ["TN393"], 2022: ["TN407"], 2023: ["TN422"], 2024: ["AT50-29"], 2025: ["AT50-41"] };
+export const CRUISE_INDEX_CHUNK = "CRUISE-DOCUMENTS-INDEX";
+const CRUISE_ID = /\b(TN\d{3}|SKQ201610S|RR1[78]\d{2}|AT42-?12|AT50-?\d{2})\b/gi;
+const CRUISE_TALK = /\bcruises?\b|\bvisions\b|\bexpeditions?\b/i;
+const CRUISE_DOCS = /\bcruise (?:plans?|reports?|summar(?:y|ies)|documents?)\b/i;
+
+// The cruises a question names: by ID (TN407, AT50-29), by VISIONS year (VISIONS22, Visions '22) or by a year beside the
+// word cruise, VISIONS or expedition ("the 2022 cruise"). Only the cruises the collection holds.
+export function namedCruises(question) {
+  const q = String(question || ""), known = new Set(Object.values(RCA_CRUISES).flat());
+  const ids = [...q.matchAll(CRUISE_ID)].map((m) => m[1].toUpperCase().replace(/^AT(\d{2})-?(\d{2})$/, "AT$1-$2"));
+  const years = [...q.matchAll(/\bvisions\s*['’]?\s*(\d\d)\b/gi)].map((m) => `20${m[1]}`)
+    .concat(CRUISE_TALK.test(q) ? [...q.matchAll(/\b(20[12]\d)\b/g)].map((m) => m[1]) : []);
+  return [...new Set([...ids, ...years.flatMap((year) => RCA_CRUISES[year] || [])])].filter((id) => known.has(id));
+}
+
+// A question about the cruise documents themselves, naming no cruise ("which cruises have a cruise report?").
+export const asksCruiseDocuments = (question) => CRUISE_DOCS.test(String(question || "")) && !namedCruises(question).length;
+
+// A question about which instruments a cruise deployed or recovered: OOI's asset records answer it first.
+export const asksCruiseAssets = (question) => /\b(?:deploy\w*|recover\w*|install\w*|serial|swapp?\w*|replaced)\b/i.test(String(question || ""));
+
 // The line a request for HYS14's seismometer data or code ends with when the time it names falls in the timing error.
 export function hys14ClockNote(question) {
   const q = String(question || "");

@@ -1316,3 +1316,17 @@ test("a question about gaps or outages in a sensor's data is a status question; 
   for (const q of ["Are there gaps in the BOTPT data at the central caldera?", "Has the CTD at Slope Base stopped?", "Any outages at Axial?"]) assert.ok(isStatusQuestion(q), q);
   for (const q of ["How do I fill gaps in CTD data?", "How does the script handle gaps?", "What is the PREST?"]) assert.ok(!isStatusQuestion(q), q);
 });
+
+test("a cruise named by ID, VISIONS year or a year beside cruise words", async () => {
+  const { namedCruises, asksCruiseDocuments, asksCruiseAssets } = await import("../src/helpers.js");
+  assert.deepEqual(namedCruises("What did the 2022 VISIONS cruise do at Axial Seamount?"), ["TN407"]);
+  assert.deepEqual(namedCruises("problems on AT5029?"), ["AT50-29"]);
+  assert.deepEqual(namedCruises("What happened on Visions '17?"), ["RR1713", "RR1714", "RR1715"]);
+  assert.deepEqual(namedCruises("How did the 2024 expedition go?"), ["AT50-29"]);
+  assert.deepEqual(namedCruises("seismicity at Axial in 2022"), []);   // a year without cruise words
+  assert.deepEqual(namedCruises("the 2008 cruise"), []);               // not in the collection
+  assert.equal(asksCruiseDocuments("Which cruises have a cruise report?"), true);
+  assert.equal(asksCruiseDocuments("What does the TN407 cruise report say?"), false);
+  assert.equal(asksCruiseAssets("Which instruments were recovered on the 2022 cruise?"), true);
+  assert.equal(asksCruiseAssets("What did the 2022 VISIONS cruise do at Axial?"), false);
+});

@@ -71,6 +71,21 @@ DOCUMENTS = [
 KIND = {"plan": "cruise plan", "report": "cruise report", "summary": "cruise summary"}
 
 
+def span(start: str, end: str) -> str:
+    """2022-08-08, 2022-09-16 as 8 August to 16 September 2022: the year as a word a search can match."""
+    a, b = (datetime.strptime(d, "%Y-%m-%d") for d in (start, end))
+    first = f"{a.day} {a:%B}" + ("" if a.year == b.year else f" {a.year}")
+    return f"{first} to {b.day} {b:%B} {b.year}"
+
+
+def named(cruise: str, kind: str) -> str:
+    """TN407 cruise report (VISIONS22, the RCA's 2022 VISIONS expedition), R/V Thomas G. Thompson, 8 August to ..."""
+    ship, start, end, expedition = CRUISES[cruise]
+    leg = expedition.partition(" ")[2]
+    return (f"{cruise} {KIND[kind]} ({expedition.partition(' ')[0]}, the RCA's {start[:4]} VISIONS expedition{', ' + leg if leg else ''}), "
+            f"R/V {ship}, {span(start, end)}")
+
+
 def url_of(folder: str, sub: str, name: str) -> str:
     return BASE + "/".join(urllib.parse.quote(p) for p in (folder, sub, name))
 
@@ -122,7 +137,7 @@ def build() -> dict:
         url = url_of(folder, sub, name)
         digest = hashlib.sha256(pdf.read_bytes()).hexdigest()
         doc_id, src_id = f"CRUISE-DOC-{digest[:16]}", f"CRUISE-SOURCE-{digest[:16]}"
-        title = f"{cruise} ({expedition}) {KIND[kind]}, R/V {ship}, {start} to {end}"
+        title = named(cruise, kind)
         text_pages = pages(pdf)
         sources.append({"source_id": src_id, "title": title, "source_url": url, "filename": name, "sha256": digest,
                         "byte_size": pdf.stat().st_size, "publisher": "OOI Regional Cabled Array, University of Washington",
@@ -140,12 +155,12 @@ def build() -> dict:
                                "title": title, "page_number": number, "chunk_ordinal_on_page": ordinal,
                                "locator": f"{name}#page={number}", "source_url": f"{url}#page={number}",
                                "entity_ids": [f"CRUISE-{cruise}"],
-                               "text": f"From the {cruise} ({expedition}) {KIND[kind]}, R/V {ship}, {start} to {end}, page {number}:\n\n{piece}"})
+                               "text": f"From the {title}, page {number}:\n\n{piece}"})
     # One record of the cruises and their documents, for "which cruises have a report".
     have = {}
     for d in documents:
         have.setdefault(d["cruise_id"], []).append(d["document_type"])
-    lines = [f"- {c} ({x[3]}), R/V {x[0]}, {x[1]} to {x[2]}: {', '.join(sorted(have.get(c, []))) or 'no documents'}."
+    lines = [f"- {c} ({x[3]}, {x[1][:4]}), R/V {x[0]}, {span(x[1], x[2])}: {', '.join(sorted(have.get(c, []))) or 'no documents'}."
              for c, x in CRUISES.items()]
     chunks.append({"chunk_id": "CRUISE-DOCUMENTS-INDEX", "document_id": None, "source_id": None,
                    "title": "RCA cruise plans and reports, 2013-2025: which cruises have which documents",

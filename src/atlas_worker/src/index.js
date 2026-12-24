@@ -2,7 +2,7 @@
 // Browser requests contain only a question. The Worker fetches evidence itself
 // and returns stable corpus citations, never a Gemini key or Graph-RAG API key.
 
-import { RECIPE_COLLECTION, TASK_COLLECTION, taskRecipeIds, coszoSensorIds, withRangeNote, withoutOffRouteAccess, isAxialRecord, isCoszoRecord, isMarginQuestion, offMargin, marginAssets, codeModeAnswer, withTestedScript, answerPrompt, axialDayWindow, evidencePackage, eventsInWindow, fullTextFor, interleave, isInstrumentInventoryQuestion, isDasOverview, DAS_EXPERIMENTS, locatedUntil, magnitudeFloor, isPaperUsageQuestion, asksForPapers, topicText, topicLeads, isAssetQuestion, assetChunkIds, stationDesignators, withStationName, isDataAccessQuestion, dataAccessSites, dataAccessInstruments, typeOnlyInstruments, isOrientationQuestion, orientationStations, placeStations, orientationForStations, distinctiveWords, instrumentSearch, instrumentCodes, questionCodes, askedPlace, placeDesignators, typeInventory, isStatusQuestion, statusSearch, askedType, instrumentKey, liveTargetOf, liveStatusHit, namedDas, paperKey, paperKeys, publicHit, questionParts, searchText, sourceKey, sourceKind, withPlaces, withRouteCitations, asksHys14Clock, hys14ClockRecord, hys14ClockNote, asksPrestIssues, prestIssuesRecord } from "./helpers.js";
+import { RECIPE_COLLECTION, TASK_COLLECTION, taskRecipeIds, coszoSensorIds, withRangeNote, withoutOffRouteAccess, isAxialRecord, isCoszoRecord, isMarginQuestion, offMargin, marginAssets, codeModeAnswer, withTestedScript, answerPrompt, axialDayWindow, evidencePackage, eventsInWindow, fullTextFor, interleave, isInstrumentInventoryQuestion, isDasOverview, DAS_EXPERIMENTS, locatedUntil, magnitudeFloor, isPaperUsageQuestion, asksForPapers, topicText, topicLeads, isAssetQuestion, assetChunkIds, stationDesignators, withStationName, isDataAccessQuestion, dataAccessSites, dataAccessInstruments, typeOnlyInstruments, isOrientationQuestion, orientationStations, placeStations, orientationForStations, distinctiveWords, instrumentSearch, instrumentCodes, questionCodes, askedPlace, placeDesignators, typeInventory, isStatusQuestion, statusSearch, askedType, instrumentKey, liveTargetOf, liveStatusHit, namedDas, paperKey, paperKeys, publicHit, questionParts, searchText, sourceKey, sourceKind, withPlaces, withRouteCitations, asksHys14Clock, hys14ClockRecord, hys14ClockNote, asksPrestIssues, prestIssuesRecord, namedCruises, asksCruiseDocuments, asksCruiseAssets, CRUISE_INDEX_CHUNK } from "./helpers.js";
 // Which OOI asset-management chunk holds which instrument, site, type, cruise year and depth band (written by
 // src/ooi_asset_management/build_asset_metadata.py).
 import ASSET_DIRECTORY from "./asset_directory.json" with { type: "json" };
@@ -231,7 +231,9 @@ function selectedEvidenceHits(context, question) {
   const product = namedDataProduct(question);
   let hits = prioritizedHits(context, question, isInstrumentInventoryQuestion(question) ? 16 : answerMode(question) === "compact" ? 8 : 6);
   // Live status checks lead a status question; each DAS experiment's own record leads a question about them all.
-  const lead = [...(context.clock || []), ...(context.prest || []), ...(context.watch || []), ...(context.orientation || []), ...(context.live || []), ...(context.experiments || []), ...(context.access || []), ...(context.assets || []), ...(context.inventory || []),
+  const lead = [...(context.clock || []), ...(context.prest || []), ...(context.watch || []), ...(context.orientation || []), ...(context.live || []), ...(context.experiments || []), ...(context.access || []),
+    // A cruise's own passages come before its year's asset record, unless the question asks what it deployed or recovered.
+    ...(asksCruiseAssets(question) ? [...(context.assets || []), ...(context.cruise || [])] : [...(context.cruise || []), ...(context.assets || [])]), ...(context.inventory || []),
     ...(context.papers || []), ...(context.links || [])];
   if (lead.length) {
     const ids = new Set(lead.map((hit) => hit.chunk_id));
@@ -385,6 +387,27 @@ async function orientationRecords(question, env) {
       .map(withRouteCitations);
   } catch (error) {
     console.error("orientation lookup failed", error instanceof Error ? error.message : "unknown");
+    return [];
+  }
+}
+
+// A named cruise's own plan and report passages (cruise_documents): a search of the collection in the question's words
+// and the cruise's ID, keeping that cruise's passages, four a cruise, two cruises at most. A question about the
+// documents that names no cruise gets the record of which cruises have which. The asset-management record of a cruise
+// year is long and led the evidence, so "what did the 2022 VISIONS cruise do at Axial?" got no passage of its report.
+async function cruiseRecords(question, env) {
+  const api = env.ATLAS_API_ORIGIN.replace(/\/$/, ""), headers = { "x-api-key": env.ATLAS_API_KEY };
+  try {
+    if (asksCruiseDocuments(question)) {
+      const found = await postJson(`${api}/v1/chunks`, { collection_id: "cruise_documents", chunk_ids: [CRUISE_INDEX_CHUNK] }, headers);
+      return (found.hits || []).map(withRouteCitations);
+    }
+    const found = await Promise.all(namedCruises(question).slice(0, 2).map((cruise) => postJson(`${api}/v1/search`,
+      { query: `${cruise} ${question}`, limit: 12, collection_ids: ["cruise_documents"] }, headers)
+      .then((result) => (result.hits || []).filter((hit) => String(hit.title || "").startsWith(`${cruise} `)).slice(0, 4))));
+    return found.flat().map(withRouteCitations);
+  } catch (error) {
+    console.error("cruise documents search failed", error instanceof Error ? error.message : "unknown");
     return [];
   }
 }
@@ -1043,6 +1066,7 @@ export default {
         appendix = linkAppendix(plan, linked.raw);
       }
       if (isAssetQuestion(query)) context.assets = await assetRecords(query, env);
+      if (namedCruises(query).length || asksCruiseDocuments(query)) context.cruise = await cruiseRecords(query, env);
       if (isOrientationQuestion(query)) context.orientation = await orientationRecords(query, env);
       if (isWatchQuestion(query)) context.watch = await watchRecords(ctx);
       if (asksHys14Clock(query)) context.clock = [hys14ClockRecord()];   // HYS14's timing error, with its dates
@@ -1065,7 +1089,7 @@ export default {
         context.hits = context.hits.filter((hit) => !offMargin(hit));
         if (context.assets) context.assets = context.assets.filter((hit) => !offMargin(hit)).map(marginAssets);
       }
-      const routed = isDasOverview(query) || isStatusQuestion(query) || context.watch?.length || context.access?.length || context.assets?.length || context.inventory?.length || context.papers?.length;
+      const routed = isDasOverview(query) || isStatusQuestion(query) || context.watch?.length || context.access?.length || context.assets?.length || context.cruise?.length || context.inventory?.length || context.papers?.length;
       if (!routed && answerMode(query) !== "compact") {
         // Evidence that already holds papers gets only the best one more: near-tied papers can fill the main search
         // (a dataset's DOI counts too) without the one that answers, and three more took the answering paper's passages.
