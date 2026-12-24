@@ -1,11 +1,18 @@
-# What a user needs to run the download and task recipes, and what test_recipes.py installs in its sandbox.
+# What a user needs to run the download and task recipes, and what test_recipes.py installs in its sandbox. Pinned to
+# the versions every recipe was last tested with (the image of 18 Nov 2026), so rebuilding the image changes nothing.
 erddapy==3.3.1
-pandas
-xarray
-netCDF4
-h5py
+numpy==2.5.4
+pandas==3.1.1
+xarray==2026.9.0
+netCDF4==1.7.5.1.post1
+h5py==3.16.0
+scipy==1.18.1
+matplotlib==3.11.2
+requests==2.34.2
 obspy==1.5.1
-requests
 ooipy==1.3.0
 gsw==3.6.19
 utide==0.4.0
+PyCO2SYS==1.8.3      # carbonate_saturation, corrosive_water_days, ph_pco2_crosscheck
+av==16.0.1           # camhd_frame_grab: reads frames from the HD camera's video over HTTP (FFmpeg is in its wheel)
+echopype==0.11.1     # zplsc_echogram: the bioacoustic sonar's raw files to volume backscatter

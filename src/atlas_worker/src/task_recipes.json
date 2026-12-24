@@ -124,5 +124,229 @@
   "instruments": null,
   "task": "\\b(?:temperatures?|thermistors?|probes?|warm\\w*|hot\\w*|ambient|background|heat\\w*|tid\\w*|breath\\w*|modulat\\w*|hourly|daily|averag\\w*|qartod|qc|flags?|coverage|stuck|flat-?lin\\w*|plot\\w*|figures?|graphs?)\\b",
   "about": "\\b(?:tmpsf\\w*|tempsfl\\w*|diffuse[- ](?:flow|vent\\w*)|vent (?:fluids?|temperatures?|thermistors?|array)|thermistor (?:arrays?|strings?)|temperature arrays?|hydrothermal|hot springs?|vents?)\\b"
+ },
+ {
+  "chunk_id": "task_oxygen_saturation",
+  "title": "Compute dissolved oxygen saturation and apparent oxygen utilization (AOU) from an OOI oxygen sensor, fixed or on a profiler",
+  "instruments": null,
+  "task": "\\b(?:saturation|saturated|supersaturat\\w*|percent saturation|solubility|aou|apparent oxygen utili[sz]ation|oxygen utili[sz]ation|o2 ?sol\\w*|(?:through|down|in) the water column)\\b",
+  "about": "\\b(?:oxygen|o2|dissolved oxygen|dosta\\w*|dofst\\w*|optodes?|aou|shallow profilers?|deep profilers?|SF0[13][AB]|DP0[13][AB])\\b"
+ },
+ {
+  "chunk_id": "task_low_oxygen_days",
+  "title": "Count hypoxic (low-oxygen) days and their runs at a fixed OOI oxygen sensor",
+  "instruments": null,
+  "task": "\\b(?:hypoxi\\w*|anoxi\\w*|low[- ]oxygen|deoxygenat\\w*|dead zones?|threshold|days? (?:below|under)|how many days|(?:below|under) \\d+(?:\\.\\d+)? ?(?:\u00b5mol|umol|micromol|ml)\\w*)\\b",
+  "about": "\\b(?:oxygen|o2|dissolved oxygen|dosta\\w*|dofst\\w*|optodes?|ctdbp\\w*)\\b"
+ },
+ {
+  "chunk_id": "task_oxygen_minimum_depth",
+  "title": "Find the oxygen minimum zone's depth and its hypoxic layer in an OOI profiler's daily oxygen profiles",
+  "instruments": null,
+  "task": "\\b(?:oxygen[- ]minimum(?: zones?| layers?)?|omz|minimum zones?|o2 minimum|hypoxic (?:layer|boundary|depth)s?|depth of (?:the )?(?:oxygen )?minimum)\\b",
+  "about": "\\b(?:oxygen|o2|dissolved oxygen|dosta\\w*|dofst\\w*|deep profilers?|DP0[13][AB]|omz)\\b"
+ },
+ {
+  "chunk_id": "task_carbonate_saturation",
+  "title": "Compute aragonite and calcite saturation (\u03a9), DIC and pCO2 from an OOI pH sensor with PyCO2SYS",
+  "instruments": null,
+  "task": "\\b(?:aragonite|calcite|saturation (?:state|horizon)s?|omega|carbonate (?:system|chemistry|ions?|saturation)|co2sys|pyco2sys|dic|dissolved inorganic carbon|alkalinity|ocean acidification|acidification)\\b",
+  "about": "\\b(?:ph|phsen\\w*|sami|carbonate|aragonite|calcite|acidification|alkalinity|omega)\\b"
+ },
+ {
+  "chunk_id": "task_corrosive_water_days",
+  "title": "Count corrosive-water days (aragonite saturation below 1) at a fixed OOI pH sensor",
+  "instruments": null,
+  "task": "\\b(?:corrosiv\\w*|undersaturat\\w*|days? (?:below|under|with)|how many days|(?:aragonite |omega )?(?:saturation(?: state)? )?(?:below|under|less than) (?:1|one))\\b",
+  "about": "\\b(?:ph|phsen\\w*|sami|carbonate|aragonite|calcite|acidification|alkalinity|omega)\\b"
+ },
+ {
+  "chunk_id": "task_ph_pco2_crosscheck",
+  "title": "Cross-check an OOI pH sensor against the pCO2 sensor on the same platform",
+  "instruments": null,
+  "task": "\\b(?:cross-?check\\w*|compar\\w*|agree\\w*|disagree\\w*|consisten\\w*|inconsisten\\w*|offsets?|drift\\w*|validat\\w*|against|versus|vs\\.?|sanity check\\w*)\\b",
+  "about": "\\b(?:pco2\\w*|co2|carbon dioxide|ph|phsen\\w*|sami)\\b"
+ },
+ {
+  "chunk_id": "task_nitrate_profiles",
+  "title": "Plot a shallow profiler's nitrate profiles and section and find the nitracline depth",
+  "instruments": null,
+  "task": "\\b(?:nitraclines?|nutriclines?|nitrate (?:profiles?|sections?|depths?|gradients?|against depth|with depth|vs\\.? depth)|(?:profiles?|sections?) of nitrate)\\b",
+  "about": "\\b(?:nitrate|nutrients?|no3|nutnr\\w*|suna|isus|shallow profilers?|SF0[13][AB])\\b"
+ },
+ {
+  "chunk_id": "task_chlorophyll_profiles",
+  "title": "Find phytoplankton blooms and the chlorophyll maximum's depth from a shallow profiler's fluorometer",
+  "instruments": null,
+  "task": "\\b(?:profiles?|bloom\\w*|(?:deep |subsurface )?chlorophyll (?:max(?:imum|ima)?|peak|layer)|dcm|scm|integrated chlorophyll|chlorophyll inventory|column chlorophyll|phytoplankton (?:biomass|blooms?)|spring bloom)\\b",
+  "about": "\\b(?:chlorophyll|chl(?:-a)?|fluoromet\\w*|flort\\w*|phytoplankton|algae|algal|blooms?)\\b"
+ },
+ {
+  "chunk_id": "task_euphotic_depth",
+  "title": "Get the euphotic depth and light attenuation (Kd of PAR) from a shallow profiler's PAR sensor",
+  "instruments": null,
+  "task": "\\b(?:euphotic(?: zone| depth| layer)?|1 ?% (?:light|light level|of (?:the )?(?:surface )?light)|light (?:attenuation|penetration|extinction|profiles?)|attenuation coefficients?|extinction coefficients?|kd(?:\\(?par\\)?)?|compensation depth|how (?:deep|far) (?:does )?(?:the )?(?:sun)?light (?:go|reach|penetrate)\\w*)\\b",
+  "about": "\\b(?:par|parad\\w*|photosynthetic\\w* (?:active|available) radiation|(?:sun)?light|euphotic(?: zone| depth)?)\\b"
+ },
+ {
+  "chunk_id": "task_spectral_irradiance",
+  "title": "Get Kd at each wavelength (Kd(490) and the rest) from a shallow profiler's spectral irradiance sensor",
+  "instruments": null,
+  "task": "\\b(?:profiles?|kd\\s*\\(?\\s*\\d{3}|kd ?(?:spectr\\w*|at each wavelength|by wavelength)|(?:diffuse )?attenuation (?:coefficients?|spectr\\w*)|spectr(?:al|um|a)(?! irradiance)|wavelengths?|\\d{3} ?nm|water clarity|light (?:attenuation|penetration)|1 ?% (?:depth|light))\\b",
+  "about": "\\b(?:spectral irradiance|irradiance|spkir\\w*|ocr-?50\\d|radiometers?|downwelling (?:spectral )?irradiance|spectir\\w*)\\b"
+ },
+ {
+  "chunk_id": "task_optaa_spectra",
+  "title": "Get absorption and attenuation spectra, chlorophyll from the 676 nm line height and POC from an OOI AC-S spectrophotometer, with a fouling check",
+  "instruments": null,
+  "task": "\\b(?:absorption|(?:beam )?attenuation|spectra|spectrum|line height|a ?\\(?676\\)?|c ?\\(?660\\)?|poc|particulate organic carbon|cdom|(?:bio)?fouling|fouled|pigments?|scattering correction)\\b",
+  "about": "\\b(?:optaa\\w*|ac-?s|spectrophotometers?|absorption (?:and|&) attenuation|absorption meters?|optical absorption|beam attenuation)\\b"
+ },
+ {
+  "chunk_id": "task_particle_backscatter",
+  "title": "Map particle backscatter (bbp) through the water column from a deep profiler, with the bottom nepheloid layer",
+  "instruments": null,
+  "task": "\\b(?:(?<!/)backscatter\\w*|bbp|b_?bp|nepheloid(?: layers?)?|(?<!/)turbid\\w*|particles?|particulates?|suspended (?:sediment|matter|particles)|resuspen\\w*|sediment(?: plumes?)?|cloudy|cloudiness)\\b",
+  "about": "\\b(?:deep profilers?|wire[- ]following|wfp|flntu\\w*|flort\\w*|backscatter\\w*|bbp|turbidity|nepheloid|DP0[13][AB]|(?:rs01sbpd|rs03axpd|ce04ospd)\\w*)\\b"
+ },
+ {
+  "chunk_id": "task_mixed_layer_depth",
+  "title": "Find a shallow profiler's mixed layer depth and stratification (N\u00b2), profile by profile",
+  "instruments": null,
+  "task": "\\b(?:mixed[- ]layers?(?: depths?)?|mlds?|(?:profile by profile|each profile|per profile)|n2|n\u00b2|n\\^2|buoyancy frequenc\\w*|brunt[- ]v\\w+|stratification|stratified|pycnoclines?|thermoclines?|density thresholds?|surface layers?)\\b",
+  "about": "\\b(?:ctds?|ctdpf\\w*|ctdbp\\w*|profil\\w*|SF0[13][AB]|PC0[13][AB]|science pod|seafloor ctd|platform ctd|temperatures?|salinity|density|sigma[- ]?(?:0|theta|t)|water column)\\b"
+ },
+ {
+  "chunk_id": "task_ctd_climatology_anomaly",
+  "title": "Build a fixed CTD's daily climatology and find its anomalies, warm and cold events (marine heatwaves)",
+  "instruments": null,
+  "task": "\\b(?:climatolog\\w*|anomal\\w*|(?:marine )?heat ?waves?|cold (?:spells?|events?)|warm (?:events?|spells?)|seasonal cycles?|day[- ]of[- ](?:the[- ])?year|percentiles?|unusual(?:ly)? (?:warm|cold|salty|fresh)|(?:warmer|colder) than (?:normal|usual|average)|normal for the (?:time of )?year|baselines?|extremes?)\\b",
+  "about": "\\b(?:ctds?|ctdpf\\w*|ctdbp\\w*|seafloor ctd|platform ctd|temperatures?|salinity|bottom water|sea ?water|ocean|200 ?m platform|seafloor)\\b"
+ },
+ {
+  "chunk_id": "task_ctd_intercomparison",
+  "title": "Compare a profiler's CTD with a fixed CTD at the same depth: offsets and drift",
+  "instruments": null,
+  "task": "\\b(?:compar\\w*|intercompar\\w*|cross[- ]?(?:check\\w*|calibrat\\w*|validat\\w*)|offsets?|drift\\w*|agree\\w*|disagree\\w*|differences?|bias\\w*|discrepanc\\w*|versus|vs\\.?|against|consisten\\w*)\\b",
+  "about": "\\b(?:ctds?|ctdpf\\w*|ctdbp\\w*|profilers?|deep profilers?|shallow profilers?|seafloor ctd|platform ctd|200 ?m platform|SF0[13][AB]|DP0[13][AB]|PC0[13][AB])\\b"
+ },
+ {
+  "chunk_id": "task_tidal_ellipses",
+  "title": "Fit tidal current ellipses (M2, S2, K1 ...) to an ADCP's currents at each depth",
+  "instruments": null,
+  "task": "\\b(?:ellipses?|semi-?major|semi-?minor|inclination|ellipticity|harmonic\\w*|constituents?|m2|s2|k1|o1|utide|t_tide|tides?|tidal|baroclinic|barotropic)\\b",
+  "about": "\\b(?:adcps?|acoustic doppler|current profilers?|ADCP\\w+|currents?|velocit\\w*|velpt\\w*|aquadopp|seafloor|200 ?m platform|platform)\\b"
+ },
+ {
+  "chunk_id": "task_inertial_rotary_spectrum",
+  "title": "Rotary spectra of an ADCP's currents and its near-inertial currents over time",
+  "instruments": null,
+  "task": "\\b(?:inertial|near-?inertial|rotary|clockwise|counter-?clockwise|spectr\\w*|power spectr\\w*|psds?|periodogram|welch|oscillations?|wind[- ]driven|storms?|peaks?|energy)\\b",
+  "about": "\\b(?:adcps?|acoustic doppler|current profilers?|ADCP\\w+|currents?|velocit\\w*|velpt\\w*|aquadopp|seafloor|200 ?m platform|platform)\\b"
+ },
+ {
+  "chunk_id": "task_seismometer_orientation",
+  "title": "Measure which way an OOI seismometer's horizontal components point, from the Rayleigh waves of large distant earthquakes",
+  "instruments": "seismometers",
+  "task": "\\b(?:orientation (?:of|errors?|checks?|offsets?|issues?|problems?|estimat\\w*)|(?:check|measur|estimat|verif|determin|find|calculat|comput|test)\\w* (?:the |its |their )?(?:true |actual |real |horizontal |sensor |seismometer )?(?:orientations?|azimuths?)|misorient\\w*|mis-orient\\w*|particle motions?|polari[sz]\\w*|rayleigh(?:[- ]waves?)?|horizontal (?:components?|channels?|orientations?)|(?:true|actual|real) (?:orientations?|azimuths?|north)|which (?:way|direction)\\b.{0,40}\\b(?:point|fac)\\w*|point\\w* where the metadata)\\b",
+  "about": "\\b(?:seism\\w*|OBS|stations?|horizontal (?:components?|channels?)|earthquakes?|quakes?|teleseism\\w*|AX(?:AS|BA|CC|EC|ID)\\d|HYS\\w*)\\b"
+ },
+ {
+  "chunk_id": "task_seismicity_tide",
+  "title": "Test whether Axial Seamount's earthquakes follow the ocean tide (tidal triggering), with Schuster's test",
+  "instruments": null,
+  "task": "\\b(?:tid(?:e|es|al)|tidal(?:ly)? (?:trigger\\w*|modulat\\w*|phase|stress\\w*|load\\w*)|trigger\\w*|modulat\\w*|schuster\\w*|low tides?|high tides?|ebb\\w*|spring[- ]neap|seismicity rates?|earthquake rates?|(?:rates?|numbers?|counts?) of (?:\\w+ ){0,3}(?:earthquakes|quakes|seismicity)|follow\\w* the tides?)\\b",
+  "about": "\\b(?:earthquakes?|quakes?|seismicity|swarms?|microearthquakes?|catalog(?:ue)?s?|axial(?! base)|caldera|tid(?:e|es|al))\\b"
+ },
+ {
+  "chunk_id": "task_rsam_tremor",
+  "title": "Track an OOI seismometer's amplitude in frequency bands (RSAM) over days, to see swarms, tremor or noise",
+  "instruments": "seismometers",
+  "task": "\\b(?:rsam|ssam|dsar|tremor|amplitudes?|rms|root mean square|band(?:ed|-limited)? (?:amplitudes?|power|energy)|seismic (?:energy|amplitudes?|unrest)|unrest|swarms?|envelopes? over (?:days|hours|weeks))\\b",
+  "about": "\\b(?:seism\\w*|OBS|stations?|AX(?:AS|BA|CC|EC|ID)\\d|HYS\\w*|axial|caldera|volcan\\w*)\\b"
+ },
+ {
+  "chunk_id": "task_hydrophone_sound_levels",
+  "title": "Calibrated sound pressure levels of an OOI hydrophone in decidecade (third-octave) bands, with their percentiles",
+  "instruments": "hydrophones",
+  "task": "\\b(?:sound (?:pressure )?levels?|spls?|decidecade\\w*|deci-decade\\w*|millidecade\\w*|third[- ]octaves?|1/3[- ]octaves?|octave(?:[- ]bands?)?|band levels?|percentiles?|exceedance|L(?:5|10|50|90|95)|loudness|how loud|ambient (?:sound|noise)(?: levels?)?|noise levels?|dB re|medians?|hourly|daily|(?:a |one )?minutes? (?:an|each|every|per) hour)\\b",
+  "about": "\\b(?:hydrophones?|acoustic\\w*|sound\\w*|underwater|ships?|HYDBB\\w*|HYDLF\\w*|HDH|LJ0[13][ACD]|PC0[13]A|AXBA1|AXCC1|AXEC2|HYS14|HYSB1)\\b"
+ },
+ {
+  "chunk_id": "task_tphase_arrival",
+  "title": "Find a regional earthquake's T phase on the OOI hydrophones or seismometers, with its predicted and observed arrival",
+  "instruments": "hydrophones",
+  "task": "\\b(?:t[- ]?phases?|t[- ]?waves?|tertiary waves?|sofar|hydroacoustic\\w*|apparent (?:speed|velocity))\\b",
+  "about": "\\b(?:earthquakes?|quakes?|events?|seism\\w*|hydrophones?|HDH|AX(?:AS|BA|CC|EC|ID)\\d|HYS\\w*|blanco|mendocino|gorda|explorer)\\b"
+ },
+ {
+  "chunk_id": "task_inflation_rate_change",
+  "title": "Find how Axial's inflation rate has changed and its deflation events, from a BOTPT's daily de-tided depth over months to years",
+  "instruments": null,
+  "task": "\\b(?:uplift\\w*|inflat\\w*|deflat\\w*|deformation|subsid\\w*|rates?|differential|rate changes?|changes? in (?:the )?(?:uplift |inflation )?rates?|change ?points?|break ?points?|deflation events?|(?:sudden|rapid) (?:subsidence|deflation|drops?)|moving[- ]window|sliding[- ]window|(?:moving|running) (?:rates?|windows?|fits?)|chang(?:ed|es|ing)|events?|detect\\w*|slow(?:ed|ing|s)?(?: down)?|sped up|speed(?:ed|ing|s)? up|accelerat\\w*|decelerat\\w*|piecewise|segments?|plot\\w*|figures?|graphs?)\\b",
+  "about": "\\b(?:axial|botpt\\w*|bottom pressure|pressure|bprs?|MJ03[BDEF]|caldera|seafloor depth|volcano)\\b"
+ },
+ {
+  "chunk_id": "task_uplift_vs_seismicity",
+  "title": "Compare Axial's uplift with its earthquakes: daily counts, largest magnitude and cumulative seismic moment from the Axial Seamount Earthquake Catalog",
+  "instruments": null,
+  "task": "\\b(?:uplift\\w*|inflat\\w*|deflat\\w*|seismicity|earthquakes? (?:counts?|rates?|numbers?)|(?:count|number|rate)s? of (?:earth)?quakes|(?:earth)?quakes? (?:per|a) day|events? (?:per|a) day|daily (?:earthquake |event )?counts?|seismic (?:moment|rate|activity)|cumulative (?:seismic )?moment|moment release|swarms?|catalog(?:ue)?s?|versus|vs\\.?|against|compar\\w*|correlat\\w*|relat\\w*)\\b",
+  "about": "\\b(?:axial|botpt\\w*|bottom pressure|caldera|MJ03[BDEF]|seafloor depth|volcano)\\b"
+ },
+ {
+  "chunk_id": "task_gauge_difference",
+  "title": "Difference two or more seafloor pressure gauges (tidal gauges, BOTPTs) to get their relative vertical motion, with steps at redeployments removed",
+  "instruments": null,
+  "task": "\\b(?:differenc\\w*|subtract\\w*|minus|relative (?:vertical )?(?:motion|uplift|height|depth)|vertical (?:motion|movement|deformation)|common[- ]mode|between (?:two|the|both) (?:pressure )?(?:gauges|sensors|stations)|(?:two|both|several|multiple|three) (?:pressure )?(?:gauges|sensors|stations)|gauge pairs?|drift\\w*|redeploy\\w*|steps?|offsets?|long[- ]term|uplift\\w*|subsid\\w*|rates?)\\b",
+  "about": "\\b(?:tidal (?:seafloor )?(?:pressure )?gauges?|prest\\w*|paroscientific|quartz|(?:seafloor |bottom )?pressure (?:gauges?|sensors?|recorders?)|botpt\\w*|axial base|axba1|slope base|hysb1|hydrate ridge|hys14|MJ03A|MJ01A|LJ01B|gauges?|caldera|pressure)\\b"
+ },
+ {
+  "chunk_id": "task_vent_fluid_temperature",
+  "title": "Plot the International District's high-temperature vent fluid (TRHPH temperature and chloride, D1000 and THSPH thermocouples) and find when the probes were out of the vent",
+  "instruments": null,
+  "task": "\\b(?:(?:vent |fluid |vent fluid |thermocouple |high[- ])temperatures?|temperatures? (?:and|of|at|from|in|records?|series|history|changes?)|chlorid\\w*|chlorinity|resistivity|phase separation|vapou?r\\w*|brine|hot\\w*|out of (?:the )?vents?|in (?:the )?vents?|left (?:the )?vents?|hourly|daily|averag\\w*|before and after|plot\\w*|figures?|graphs?)\\b",
+  "about": "\\b(?:trhph\\w*|d1000\\w*|thsph\\w*|thermocouples?|high[- ]temperature (?:vents?|fluids?|probes?)|black smokers?|smokers?|el gordo|escargot|international district(?: vents?)?|MJ03C|INT1|vent fluids?|chlorid\\w*|chlorinity)\\b"
+ },
+ {
+  "chunk_id": "task_campaign_pressure_benchmarks",
+  "title": "Use COSZO's campaign pressure benchmarks (ROV visits with a self-calibrating pressure recorder) against the RCA's tidal gauges: benchmark height changes and gauge drift",
+  "instruments": null,
+  "task": "\\b(?:campaign\\w*|(?:benchmarks?'|benchmark) (?:heights?|depths?|motion|changes?)|visits?|rov[- ]?(?:based )?(?:pressure )?(?:measurements?|surveys?)|repeat\\w* (?:pressure )?(?:measurements?|surveys?)|drift\\w*|vertical (?:motion|deformation)|height changes?|de-?tid\\w*|relative|against|versus|vs\\.?)\\b",
+  "about": "\\b(?:bpr-?o[1-6]b?|o[1-6]b?|benchmarks?|cook et al\\w*|campaign (?:pressure|surveys?|visits?|measurements?))\\b"
+ },
+ {
+  "chunk_id": "task_camds_frames",
+  "title": "Make a contact sheet of an OOI digital still camera's images (CAMDS) over a span, with each image's time and brightness",
+  "instruments": null,
+  "task": "\\b(?:contact sheets?|thumbnails?|time-?lapse|montages?|grids? of (?:images|photos|pictures|frames)|(?:still )?(?:images?|photos?|photographs?|pictures?|snapshots?|frames?|jpe?gs?)|brightness|plot\\w*|figures?|graphs?)\\b",
+  "about": "\\b(?:(?:digital )?still cameras?|cameras?|camds\\w*|CAMDS[ABC]\\d+|photos?|images?|pictures?)\\b"
+ },
+ {
+  "chunk_id": "task_camhd_frame_grab",
+  "title": "Grab frames from the ASHES HD video camera (CAMHD) at chosen times into a video, without downloading the whole video",
+  "instruments": null,
+  "task": "\\b(?:frames?|frame grabs?|stills?|screenshots?|snapshots?|images?|pictures?|photos?|thumbnails?|extract\\w*|grab\\w*|seek\\w*|plot\\w*|figures?)\\b",
+  "about": "\\b(?:camhd\\w*|CAMHDA301|hd (?:video )?cameras?|high[- ]definition cameras?|videos?|mushroom vent|\\.mov|\\.mp4)\\b"
+ },
+ {
+  "chunk_id": "task_covis_diffuse",
+  "title": "Map diffuse hydrothermal flow at ASHES from COVIS's processed diffuse-mode grids, with its hour-by-hour change",
+  "instruments": null,
+  "task": "\\b(?:maps?|mapping|diffuse[- ]flow|diffuse discharge|decorrelation|seep\\w*|time ?series|hourly|change\\w*|plot\\w*|figures?|graphs?|read\\w*|load\\w*)\\b",
+  "about": "\\b(?:covis\\w*|vent imaging sonar|imaging sonar|COVISA301)\\b"
+ },
+ {
+  "chunk_id": "task_zplsc_echogram",
+  "title": "Make an echogram from an OOI bio-acoustic sonar (ZPLSC) and compare backscatter by depth between day and night (diel vertical migration)",
+  "instruments": null,
+  "task": "\\b(?:echograms?|echo ?grams?|backscatter\\w*|sv|mvbs|volume backscatter\\w*|scattering layers?|depth bands?|day and night profiles?|deep scattering layers?|depth bands?|day and night profiles?|(?:diel )?vertical migrations?|dvm|zooplankton|fish|krill|biomass|day and night|night and day|plot\\w*|figures?|graphs?)\\b",
+  "about": "\\b(?:zplsc\\w*|ZPLSC[ABC]\\d+|bio-?acoustic\\w*|echo ?sounders?|ek80|ek60|zooplankton sonar|fish finder|sonars?)\\b"
+ },
+ {
+  "chunk_id": "task_hpies_travel_time",
+  "title": "Get an HPIES inverted echo sounder's acoustic travel time and bottom pressure, de-tided and low-passed",
+  "instruments": null,
+  "task": "\\b(?:travel[- ]times?|round[- ]trip|tau|thermocline\\w*|dynamic height|echo[- ]sound\\w*|tides?|tidal|detid\\w*|de-tid\\w*|low-?pass\\w*|godin|anomal\\w*|hourly|plot\\w*|figures?|graphs?|time ?series)\\b",
+  "about": "\\b(?:hpies\\w*|HPIESA\\d+|inverted echo sounders?|ies|horizontal electric field)\\b"
  }
 ]

@@ -857,5 +857,1427 @@
    "task": "\\b(?:temperatures?|thermistors?|probes?|warm\\w*|hot\\w*|ambient|background|heat\\w*|tid\\w*|breath\\w*|modulat\\w*|hourly|daily|averag\\w*|qartod|qc|flags?|coverage|stuck|flat-?lin\\w*|plot\\w*|figures?|graphs?)\\b",
    "about": "\\b(?:tmpsf\\w*|tempsfl\\w*|diffuse[- ](?:flow|vent\\w*)|vent (?:fluids?|temperatures?|thermistors?|array)|thermistor (?:arrays?|strings?)|temperature arrays?|hydrothermal|hot springs?|vents?)\\b"
   }
+ },
+ {
+  "id": "oxygen_saturation",
+  "title": "Compute dissolved oxygen saturation and apparent oxygen utilization (AOU) from an OOI oxygen sensor, fixed or on a profiler",
+  "script": "recipes/oxygen_saturation.py",
+  "instruments": null,
+  "summary": "Reads an OOI oxygen dataset on ERDDAP (a DOSTA optode, or a shallow profiler's DOFST) with the temperature, salinity and pressure it carries, averaged on the server (hourly for a fixed sensor; by day or a few hours and a few dbar for a profiler), computes the oxygen solubility with TEOS-10 (gsw.O2sol), the percent saturation and the apparent oxygen utilization, and plots them as time series or depth-time sections, writing them as CSV.",
+  "steps": [
+   "Find the dataset's own variable names: a profiler's end in _profiler_depth_enabled; every OOI oxygen dataset carries temperature, salinity and pressure, so no second dataset is needed.",
+   "Request hourly means (orderByMean on the server) a month at a time, without oxygen flagged 4 (fail) or 9 (missing) by QARTOD; for a profiler, means by PROFILE_TIME and DEPTH_BIN dbar.",
+   "Drop salinity outside 25-36 (a fouled conductivity cell reads far low and ruins the solubility).",
+   "Absolute salinity and conservative temperature (gsw), then the solubility gsw.O2sol (µmol/kg), saturation = oxygen / solubility × 100 and AOU = solubility − oxygen.",
+   "Plot three series (fixed) or three depth-time sections (profiler) and write the values as CSV."
+  ],
+  "change": "DATASET for the sensor (its download recipe lists the ERDDAP ID: a DOSTA or a shallow profiler's DOFST); START and END for the span (UTC); AVERAGE for a fixed sensor's averaging period (\"1h\", \"1day\"); PROFILE_TIME and DEPTH_BIN for a profiler's (\"1day\" for months, \"3hours\" to keep a few days' profiles apart).",
+  "pitfalls": [
+   "Oxygen is in µmol/kg (moles_of_oxygen_per_unit_mass_in_sea_water); mole_concentration_of_dissolved_molecular_oxygen is µmol/L. 1 mL/L is 44.66 µmol/L, about 43.5 µmol/kg.",
+   "The optode's oxygen was computed with the CTD's salinity: where the CTD is fouled the oxygen is off too. The Oregon Shelf seafloor CTD (CE02SHBP-LJ01D-06-CTDBPN106) read salinity ~23 from October 2023 to August 2024; the Oregon Offshore seafloor CTD (CE04OSBP-LJ01C-06-CTDBPO108) read ~30.4 for most of 2022.",
+   "Deep water is far below saturation: Slope Base at 190 m, January-June 2025, 99 µmol/kg, 34% saturation and AOU 193 µmol/kg (medians); Axial Base seafloor at 2607 m, March-May 2025, 70 µmol/kg, 21% and AOU 265. Only the top tens of metres of a shallow profiler's climb come near 100%.",
+   "A profiler's daily bins average its ~9 climbs a day; to see single profiles over a few days, use PROFILE_TIME = \"3hours\".",
+   "AOU assumes the water left the surface at 100% saturation; upwelled or ice-influenced water may not have, so AOU is an estimate of respiration, not a measurement."
+  ],
+  "sources": [
+   {
+    "title": "OOI instrument class DOSTA, dissolved oxygen, Aanderaa optode",
+    "url": "https://oceanobservatories.org/instrument-class/dosta/"
+   },
+   {
+    "title": "TEOS-10 GSW Python, gsw.O2sol: oxygen solubility, Garcia and Gordon 1992",
+    "url": "https://teos-10.github.io/GSW-Python/"
+   },
+   {
+    "title": "OOI ERDDAP",
+    "url": "https://erddap.dataexplorer.oceanobservatories.org/erddap/index.html"
+   },
+   {
+    "title": "OOI Quality Control",
+    "url": "https://oceanobservatories.org/quality-control/"
+   }
+  ],
+  "match": {
+   "task": "\\b(?:saturation|saturated|supersaturat\\w*|percent saturation|solubility|aou|apparent oxygen utili[sz]ation|oxygen utili[sz]ation|o2 ?sol\\w*|(?:through|down|in) the water column)\\b",
+   "about": "\\b(?:oxygen|o2|dissolved oxygen|dosta\\w*|dofst\\w*|optodes?|aou|shallow profilers?|deep profilers?|SF0[13][AB]|DP0[13][AB])\\b"
+  }
+ },
+ {
+  "id": "low_oxygen_days",
+  "title": "Count hypoxic (low-oxygen) days and their runs at a fixed OOI oxygen sensor",
+  "script": "recipes/low_oxygen_days.py",
+  "instruments": null,
+  "summary": "Reads a fixed OOI oxygen sensor's data on ERDDAP (a DOSTA optode, or a CTDBP that carries oxygen) as hourly means made on the server, counts for each day its mean and minimum, the hours below a hypoxia threshold (61 µmol/kg, 1.4 mL/L) and below a severe one (22 µmol/kg, 0.5 mL/L), the days whose mean (or minimum) is below the threshold and the runs of consecutive low days, and plots and writes them.",
+  "steps": [
+   "Request hourly means of oxygen (orderByMean on the server) a month at a time, without samples flagged 4 or 9 by QARTOD.",
+   "Each day: mean, minimum, hours with data, hours below THRESHOLD and below SEVERE; a day with fewer than 12 hours is left uncounted.",
+   "A day is low when its mean (DAY_RULE = \"mean\") or its minimum (\"min\") is below THRESHOLD; consecutive low days make a run, and a day with no data ends it.",
+   "Print the totals, the longest runs and each month's count; plot the hourly oxygen with the thresholds and the low days shaded, and the hours below each day; write the days and the runs as CSV."
+  ],
+  "change": "DATASET for the sensor (its download recipe gives the ERDDAP ID); START and END (UTC); THRESHOLD and SEVERE in µmol/kg (1 mL/L ≈ 43.5 µmol/kg); DAY_RULE \"mean\" or \"min\".",
+  "pitfalls": [
+   "Hypoxia is usually 1.4 mL/L (~61 µmol/kg) off Oregon and 2 mL/L (~87 µmol/kg) in some other studies: say which.",
+   "The Oregon Shelf seafloor (80 m) is the RCA's hypoxic site: May-October 2025, 77 of 170 days had a mean below 61 µmol/kg, a 54-day run from 22 June to 14 August, and the oxygen fell to 3.9 µmol/kg in July (CE02SHBP-LJ01D-06-DOSTAD106). At 200 m off Oregon (CE04OSPS-PC01B-4A-DOSTAD109) it was 15 of 301 days in 2025; at the Oregon Offshore seafloor (580 m) every day is below 61.",
+   "The shelf's optode stopped from December 2025 to July 2026 on ERDDAP, and its salinity (used in its oxygen) was wrong from October 2023 to August 2024 (it read ~23): oxygen in that span is biased.",
+   "A run ends at a data gap, so a gap inside a hypoxic event splits it in two.",
+   "This task is for a fixed sensor; a profiler's oxygen varies with depth far more than with time: see the oxygen_minimum_depth task."
+  ],
+  "sources": [
+   {
+    "title": "OOI instrument class DOSTA, dissolved oxygen, Aanderaa optode",
+    "url": "https://oceanobservatories.org/instrument-class/dosta/"
+   },
+   {
+    "title": "OOI ERDDAP",
+    "url": "https://erddap.dataexplorer.oceanobservatories.org/erddap/index.html"
+   },
+   {
+    "title": "OOI Quality Control",
+    "url": "https://oceanobservatories.org/quality-control/"
+   }
+  ],
+  "match": {
+   "task": "\\b(?:hypoxi\\w*|anoxi\\w*|low[- ]oxygen|deoxygenat\\w*|dead zones?|threshold|days? (?:below|under)|how many days|(?:below|under) \\d+(?:\\.\\d+)? ?(?:µmol|umol|micromol|ml)\\w*)\\b",
+   "about": "\\b(?:oxygen|o2|dissolved oxygen|dosta\\w*|dofst\\w*|optodes?|ctdbp\\w*)\\b"
+  }
+ },
+ {
+  "id": "oxygen_minimum_depth",
+  "title": "Find the oxygen minimum zone's depth and its hypoxic layer in an OOI profiler's daily oxygen profiles",
+  "script": "recipes/oxygen_minimum_depth.py",
+  "instruments": null,
+  "summary": "Reads a profiler's oxygen on ERDDAP (a deep profiler's DOSTA reaches the North Pacific oxygen minimum near 800-900 m) as daily profiles in 10 dbar bins made on the server, finds each day's minimum oxygen and its depth, and the shallowest and deepest depths below each limit (60 and 20 µmol/kg), and plots the section with them and the minimum through time.",
+  "steps": [
+   "Request daily profiles in DEPTH_BIN dbar bins (orderByMean \"time/1day,pressure/DEPTH_BIN\" on the server) three months at a time, without samples flagged 4 or 9: a deep profiler's ~300,000 rows a month become ~8,000.",
+   "Turn each bin number into its pressure ((k + 0.5) × DEPTH_BIN) and depth (TEOS-10).",
+   "Each day with 10 bins or more: the minimum of a 3-bin running mean and its depth; the shallowest and deepest depths below each limit in LIMITS.",
+   "Say when the minimum sits at the bottom of the profiles (the profiler stops above the oxygen minimum, so it is only a bound).",
+   "Plot the oxygen section with the minimum's depth and each limit's top, and the minimum's value and depth through time; write the days as CSV."
+  ],
+  "change": "DATASET for the profiler's oxygen (its download recipe gives the ERDDAP ID: the deep profilers' DOSTA, or a shallow profiler's DOFST); START and END (UTC); LIMITS in µmol/kg; DEPTH_BIN in dbar.",
+  "pitfalls": [
+   "Only the deep profilers at Slope Base (RS01SBPD, to ~2880 m) and Axial Base (RS03AXPD, to ~2610 m) reach the minimum: 6.5 µmol/kg at 827 m at Slope Base (September 2022 to February 2023) and 8.2 µmol/kg at 876 m at Axial Base (September 2024 to February 2025), medians.",
+   "Oregon Offshore's deep profiler (CE04OSPD) stops at ~570 m, above the minimum: its \"minimum\" is the bottom of every profile (20 µmol/kg, September-December 2024); the top of the hypoxic layer (<60 µmol/kg, at ~350 m) is still right.",
+   "orderByMean returns the bin's number in the pressure column, not a pressure: bin k is k × DEPTH_BIN to (k + 1) × DEPTH_BIN dbar.",
+   "The deep profilers have long gaps on ERDDAP (Slope Base: none from May to August 2023, and it ends in February 2024; Oregon Offshore and Axial Base end in August 2025).",
+   "Below the minimum oxygen rises again (to ~80 µmol/kg at 2600 m): the hypoxic layer has a bottom as well as a top."
+  ],
+  "sources": [
+   {
+    "title": "OOI instrument class DOSTA, dissolved oxygen, Aanderaa optode",
+    "url": "https://oceanobservatories.org/instrument-class/dosta/"
+   },
+   {
+    "title": "OOI ERDDAP",
+    "url": "https://erddap.dataexplorer.oceanobservatories.org/erddap/index.html"
+   },
+   {
+    "title": "OOI Quality Control",
+    "url": "https://oceanobservatories.org/quality-control/"
+   },
+   {
+    "title": "ERDDAP tabledap orderByMean",
+    "url": "https://erddap.dataexplorer.oceanobservatories.org/erddap/tabledap/documentation.html#orderByMean"
+   }
+  ],
+  "match": {
+   "task": "\\b(?:oxygen[- ]minimum(?: zones?| layers?)?|omz|minimum zones?|o2 minimum|hypoxic (?:layer|boundary|depth)s?|depth of (?:the )?(?:oxygen )?minimum)\\b",
+   "about": "\\b(?:oxygen|o2|dissolved oxygen|dosta\\w*|dofst\\w*|deep profilers?|DP0[13][AB]|omz)\\b"
+  }
+ },
+ {
+  "id": "carbonate_saturation",
+  "title": "Compute aragonite and calcite saturation (Ω), DIC and pCO2 from an OOI pH sensor with PyCO2SYS",
+  "script": "recipes/carbonate_saturation.py",
+  "instruments": null,
+  "summary": "Reads a fixed OOI pH sensor (PHSEN) on ERDDAP as hourly means with the platform CTD's temperature, salinity and pressure, estimates alkalinity from salinity, and computes with PyCO2SYS the aragonite and calcite saturation states, DIC, carbonate ion and the pCO2 the pH implies; reports how little the alkalinity estimate matters and whether the pH sensor was noisy; plots and writes them.",
+  "steps": [
+   "Request hourly means (orderByMean) of the pH and, from the pH dataset or the CTD on the same platform (CTD_DATASET), temperature, salinity and pressure, without QARTOD-failed samples.",
+   "Drop pH outside PH_RANGE and salinity outside 30-35.5; report the median hour-to-hour change of pH (a working sensor ~0.005, a failing one 0.1-0.25).",
+   "Alkalinity = TA_PER_SALINITY × salinity; PyCO2SYS with pH (total scale, at the sensor's temperature and pressure) and alkalinity: Ω aragonite and calcite, DIC, pCO2, carbonate ion.",
+   "Report how much ±50 µmol/kg of alkalinity and ±0.02 of pH move Ω aragonite.",
+   "Plot pH, Ω (with Ω = 1) and DIC with the pCO2 from pH; write the hours as CSV."
+  ],
+  "change": "PH_DATASET for the pH sensor (its download recipe gives the ERDDAP ID); CTD_DATASET for the CTD on the same platform when the pH dataset has no temperature (the older PHSEND and PHSENA; a PHSENH carries it: None); START and END (UTC); TA_PER_SALINITY; PH_RANGE.",
+  "pitfalls": [
+   "With pH measured, the alkalinity barely matters: ±50 µmol/kg moves Ω aragonite by ±0.018 at 200 m off Oregon and ±0.012 at 580 m; the pH's own accuracy (±0.02) moves it by ±0.023-0.035.",
+   "Do not use the pH-pCO2 pair for the carbonate system: at the Oregon Offshore seafloor (580 m, 2024) the pair implies an alkalinity of ~2800-3070 µmol/kg, impossible in seawater, because the pCO2 sensor read ~25% above what the pH implies (see the ph_pco2_crosscheck task).",
+   "Some pH sensors fail for months while their mean still looks like seawater: Oregon Shelf PHSEND103 jumped 0.25 an hour from October 2024 to August 2025; PHSENH110 drifted from 7.45 to ~6.5 between September 2025 and April 2026; Oregon Offshore PHSEND107 read 6.1 to 11 from October 2025 to June 2026. The script reports the hour-to-hour change: above 0.03, do not trust the result.",
+   "Below the shelf break the water is undersaturated in aragonite: Ω 0.81 at 200 m off Oregon (October 2025 to March 2026), 0.79 at 200 m at Slope Base (January-June 2025), 0.52 at the Oregon Offshore seafloor (580 m); calcite stays above 1 at 200 m (1.24-1.28).",
+   "The Slope Base 200 m pH sensor (RS01SBPS-PC01A-4B-PHSENA102) has no temperature and the platform's CTD ends on ERDDAP in July 2023: use the oxygen optode beside it (ooi-rs01sbps-pc01a-4a-dostad103), which carries the CTD's temperature, salinity and pressure.",
+   "This task is for a fixed sensor: a profiler's pH (SF01A, SF01B, SF03A) is measured at many depths at times its CTD dataset does not share."
+  ],
+  "sources": [
+   {
+    "title": "OOI instrument class PHSEN, seawater pH: Sunburst SAMI-pH, and from 2025 Sea-Bird Deep SeapHOx",
+    "url": "https://oceanobservatories.org/instrument-class/phsen/"
+   },
+   {
+    "title": "PyCO2SYS documentation",
+    "url": "https://pyco2sys.readthedocs.io/"
+   },
+   {
+    "title": "OOI ERDDAP",
+    "url": "https://erddap.dataexplorer.oceanobservatories.org/erddap/index.html"
+   },
+   {
+    "title": "OOI Quality Control",
+    "url": "https://oceanobservatories.org/quality-control/"
+   }
+  ],
+  "match": {
+   "task": "\\b(?:aragonite|calcite|saturation (?:state|horizon)s?|omega|carbonate (?:system|chemistry|ions?|saturation)|co2sys|pyco2sys|dic|dissolved inorganic carbon|alkalinity|ocean acidification|acidification)\\b",
+   "about": "\\b(?:ph|phsen\\w*|sami|carbonate|aragonite|calcite|acidification|alkalinity|omega)\\b"
+  }
+ },
+ {
+  "id": "corrosive_water_days",
+  "title": "Count corrosive-water days (aragonite saturation below 1) at a fixed OOI pH sensor",
+  "script": "recipes/corrosive_water_days.py",
+  "instruments": null,
+  "summary": "Computes the hourly aragonite saturation state from a fixed OOI pH sensor (PHSEN) and the platform CTD (PyCO2SYS, alkalinity from salinity), then counts for each day its mean and lowest Ω and the hours below a limit (1), the corrosive days and their runs, and each month's share of corrosive hours; plots and writes them.",
+  "steps": [
+   "Request hourly means of the pH and the CTD's temperature, salinity and pressure (orderByMean), dropping pH outside PH_RANGE and salinity outside 30-35.5; report the pH's hour-to-hour change.",
+   "Ω aragonite from pH and alkalinity (TA_PER_SALINITY × salinity) with PyCO2SYS.",
+   "Each day: mean and lowest Ω, hours with data and hours below LIMIT; a day with fewer than 12 hours is uncounted; a day is corrosive when its mean (or minimum: DAY_RULE) is below LIMIT.",
+   "Runs of consecutive corrosive days, each month's count and share of hours; plot the hourly Ω with the corrosive days shaded and the hours below each day; write the days and runs as CSV."
+  ],
+  "change": "PH_DATASET and CTD_DATASET as in the carbonate_saturation task; START and END (UTC); LIMIT (1.0; 1.5 or 1.2 for larval shellfish thresholds); DAY_RULE \"mean\" or \"min\".",
+  "pitfalls": [
+   "At 200 m off Oregon every day is corrosive (Ω 0.60-0.90, April-September 2026, CE04OSPS-PC01B-4C-PHSENH109), and at the Oregon Offshore seafloor (580 m) Ω is ~0.5. Axial Base at 200 m sits near 1: 240 of 318 days were corrosive from July 2025 to June 2026, with runs up to 64 days.",
+   "A step in Ω seen at one sensor alone is more likely the sensor than the ocean: Axial Base 200 m stepped from ~0.88 to ~0.67 on 8 April 2026 with spikes to 3; check the platform's pCO2 where there is one, or the deployment record.",
+   "The Oregon Shelf (80 m) cannot be done for 2023-2026 with what is on ERDDAP: its pH sensors were noisy (PHSEND103 from October 2024) or drifting (PHSENH110 from September 2025) whenever its CTD was good, and the CTD read salinity ~23 from October 2023 to August 2024.",
+   "Single hours with Ω of 2-3 at 200 m are pH spikes, not water: the daily mean (DAY_RULE \"mean\") is not moved by them.",
+   "The same failing-sensor and missing-temperature pitfalls as the carbonate_saturation task apply."
+  ],
+  "sources": [
+   {
+    "title": "OOI instrument class PHSEN, seawater pH: Sunburst SAMI-pH, and from 2025 Sea-Bird Deep SeapHOx",
+    "url": "https://oceanobservatories.org/instrument-class/phsen/"
+   },
+   {
+    "title": "PyCO2SYS documentation",
+    "url": "https://pyco2sys.readthedocs.io/"
+   },
+   {
+    "title": "OOI ERDDAP",
+    "url": "https://erddap.dataexplorer.oceanobservatories.org/erddap/index.html"
+   },
+   {
+    "title": "OOI Quality Control",
+    "url": "https://oceanobservatories.org/quality-control/"
+   }
+  ],
+  "match": {
+   "task": "\\b(?:corrosiv\\w*|undersaturat\\w*|days? (?:below|under|with)|how many days|(?:aragonite |omega )?(?:saturation(?: state)? )?(?:below|under|less than) (?:1|one))\\b",
+   "about": "\\b(?:ph|phsen\\w*|sami|carbonate|aragonite|calcite|acidification|alkalinity|omega)\\b"
+  }
+ },
+ {
+  "id": "ph_pco2_crosscheck",
+  "title": "Cross-check an OOI pH sensor against the pCO2 sensor on the same platform",
+  "script": "recipes/ph_pco2_crosscheck.py",
+  "instruments": null,
+  "summary": "Pairs a fixed OOI pH sensor (PHSEN) with the pCO2 sensor (PCO2W) on the same platform hour by hour, computes with PyCO2SYS and alkalinity from salinity the pCO2 the pH implies and the pH the pCO2 implies, and reports their difference against the pH sensor's accuracy (0.02), by month, with the alkalinity the pair would imply; plots both pCO2s, the pH difference over time and measured against computed.",
+  "steps": [
+   "Request hourly means of pH, pCO2 and the CTD's temperature, salinity and pressure (orderByMean), and keep the hours all three have.",
+   "Drop pH outside PH_RANGE, pCO2 outside PCO2_RANGE and salinity outside 30-35.5; report the pH's hour-to-hour change.",
+   "PyCO2SYS with alkalinity = TA_PER_SALINITY × salinity: pCO2 from the pH, pH from the pCO2; and the alkalinity the measured pH-pCO2 pair implies.",
+   "Report the median pH difference (measured − from pCO2) and pCO2 ratio, their 10th-90th percentiles and monthly medians; within ±0.02 the sensors agree.",
+   "Plot the measured and computed pCO2, the pH difference with the ±0.02 band, and measured against computed pCO2; write the hours as CSV."
+  ],
+  "change": "PH_DATASET, PCO2_DATASET and CTD_DATASET for the platform (the download recipes give the ERDDAP IDs; a PHSENH carries the CTD: CTD_DATASET None); START and END (UTC); TA_PER_SALINITY; PH_RANGE; PCO2_RANGE.",
+  "pitfalls": [
+   "Platforms with both sensors: the Oregon Offshore 200 m platform (CE04OSPS-PC01B: PHSENA106 to October 2025, PHSENH109 from August 2025; PCO2WA105), the Oregon Offshore seafloor (CE04OSBP-LJ01C: PHSEND107, PCO2WB104, CTDBPO108) and the Oregon Shelf seafloor (CE02SHBP-LJ01D, whose pH sensors were unusable from 2023 on). Profilers carry both but sample them at different depths and times.",
+   "At 200 m off Oregon PHSENH109 and PCO2WA105 agree (pH difference −0.008, September 2025 to June 2026), with steps of ~0.015 in late January and mid-April 2026; PHSENA106 against the same platform's pCO2 in January-June 2024 disagreed by +0.08 (pCO2 22% high).",
+   "At the Oregon Offshore seafloor (580 m) the pair disagreed by +0.09 in pH (measured pCO2 25% above the pH's, October 2024 to February 2025), and the pair implied an alkalinity of ~2790 µmol/kg: one sensor is off; the check cannot say which.",
+   "The alkalinity estimate barely moves the pH implied by pCO2 (±50 µmol/kg: ~±0.003), so a disagreement of 0.05 or more is the sensors, not the estimate.",
+   "pCO2 is compared at the sensors' temperature and pressure; at the surface pressure it would differ by only 0.2-0.5% at these depths.",
+   "pCO2 sensors fail too: Oregon Offshore 200 m read 189 µatm in late 2024 and 3,310 in late 2026; Oregon Shelf read ~3,000-3,400 in 2024. PCO2_RANGE drops what is impossible, not what is merely wrong."
+  ],
+  "sources": [
+   {
+    "title": "OOI instrument class PHSEN, seawater pH: Sunburst SAMI-pH, and from 2025 Sea-Bird Deep SeapHOx",
+    "url": "https://oceanobservatories.org/instrument-class/phsen/"
+   },
+   {
+    "title": "OOI instrument class PCO2W, seawater pCO2, Sunburst SAMI-CO2",
+    "url": "https://oceanobservatories.org/instrument-class/pco2w/"
+   },
+   {
+    "title": "PyCO2SYS documentation",
+    "url": "https://pyco2sys.readthedocs.io/"
+   },
+   {
+    "title": "OOI ERDDAP",
+    "url": "https://erddap.dataexplorer.oceanobservatories.org/erddap/index.html"
+   }
+  ],
+  "match": {
+   "task": "\\b(?:cross-?check\\w*|compar\\w*|agree\\w*|disagree\\w*|consisten\\w*|inconsisten\\w*|offsets?|drift\\w*|validat\\w*|against|versus|vs\\.?|sanity check\\w*)\\b",
+   "about": "\\b(?:pco2\\w*|co2|carbon dioxide|ph|phsen\\w*|sami)\\b"
+  }
+ },
+ {
+  "id": "nitrate_profiles",
+  "title": "Plot a shallow profiler's nitrate profiles and section and find the nitracline depth",
+  "script": "recipes/nitrate_profiles.py",
+  "instruments": null,
+  "summary": "Reads a shallow profiler's nitrate (NUTNR, a Sea-Bird SUNA) on ERDDAP, splits it into profiles, averages each in depth bins, finds each profile's nitracline (the shallowest depth where nitrate is RISE µmol/L above the profile's top 20 m) and steepest gradient, and plots the section, the nitracline through time and the profiles with their median, writing them as CSV.",
+  "steps": [
+   "Request the nitrate, pressure and temperature a month at a time (QARTOD-failed samples dropped where flagged); drop values outside -10 to 60 µmol/L.",
+   "Split the samples into profiles at gaps of 30 minutes; average each profile in DEPTH_BIN m bins; leave out profiles spanning less than 100 m.",
+   "Each profile: the median of its top 20 m, the shallowest depth RISE µmol/L above it (the nitracline), and the depth of the steepest gradient.",
+   "Plot the section with the nitracline, the nitracline and steepest-gradient depths through time, and all profiles with their median; write the profiles and the bins as CSV."
+  ],
+  "change": "DATASET for the shallow profiler's NUTNR (its download recipe gives the ERDDAP ID: Slope Base ooi-rs01sbps-sf01a-4a-nutnra101, Oregon Offshore ooi-ce04osps-sf01b-4a-nutnra102, Axial Base ooi-rs03axps-sf03a-4a-nutnra301); START and END (UTC); RISE in µmol/L; DEPTH_BIN in m.",
+  "pitfalls": [
+   "The SUNA samples on two profiles a day (Slope Base, June 2025: 07:22 and 20:42 UTC), ~95 one-minute rows each from ~190 m to ~7 m, so a month is ~60 profiles.",
+   "Its nitrate is not temperature-salinity corrected here and reads low near the surface (-4 to -5 µmol/L at Slope Base in June 2025, where nitrate is ~0): use the rise above the profile's own top, not a fixed concentration, for the nitracline.",
+   "Nitrate is µmol/L (micromol.L-1), not µmol/kg.",
+   "Measured nitraclines: Oregon Offshore July 2025 32 m (upwelling: 4.5 µmol/L in the top 20 m); Slope Base June 2025 48 m; Axial Base March 2026 82 m (after winter mixing, 4.1 µmol/L at the top); ~30 µmol/L at 190 m everywhere.",
+   "The steepest gradient and the RISE threshold give different depths when the nitracline is broad; report which."
+  ],
+  "sources": [
+   {
+    "title": "OOI instrument class NUTNR, nitrate, Sea-Bird SUNA",
+    "url": "https://oceanobservatories.org/instrument-class/nutnr/"
+   },
+   {
+    "title": "OOI ERDDAP",
+    "url": "https://erddap.dataexplorer.oceanobservatories.org/erddap/index.html"
+   },
+   {
+    "title": "OOI Quality Control",
+    "url": "https://oceanobservatories.org/quality-control/"
+   }
+  ],
+  "match": {
+   "task": "\\b(?:nitraclines?|nutriclines?|nitrate (?:profiles?|sections?|depths?|gradients?|against depth|with depth|vs\\.? depth)|(?:profiles?|sections?) of nitrate)\\b",
+   "about": "\\b(?:nitrate|nutrients?|no3|nutnr\\w*|suna|isus|shallow profilers?|SF0[13][AB])\\b"
+  }
+ },
+ {
+  "id": "chlorophyll_profiles",
+  "title": "Find phytoplankton blooms and the chlorophyll maximum's depth from a shallow profiler's fluorometer",
+  "script": "recipes/chlorophyll_profiles.py",
+  "instruments": null,
+  "summary": "Reads a shallow profiler fluorometer's (FLORT) chlorophyll and pressure from OOI ERDDAP a month at a time, drops QARTOD-failed samples, splits the record into profiles (each climb from the ~190 m platform), keeps the night ones (daylight quenches fluorescence near the surface), bins each in 2 m, and from each takes the chlorophyll maximum, its depth and the chlorophyll summed to 100 m (mg/m²); then finds the blooms as runs of days whose integrated chlorophyll is 5% or more above the span's median (Siegel et al. 2002), and plots the night profiles as a depth-time section with the integrated chlorophyll, the blooms and the maximum's depth, writing the profiles and the daily means as CSV.",
+  "steps": [
+   "Request time, pressure, chlorophyll and its QARTOD flag from the fluorometer's ERDDAP dataset a month at a time (about a row a minute: ~45,000 rows a month; Oregon Offshore's March to October 2025 took 9 s); drop flags 4 and 9; say which months have chlorophyll in under half their rows (the profiler can profile while its fluorometer fails).",
+   "Split the record into profiles: each run of samples shallower than the platform's depth (the 95th percentile of pressure) less 20 m, spanning at least 100 m; time each by its top and work out the sun's height then (NOAA's formula).",
+   "Keep the night profiles (sun below the horizon): near the surface, daylight quenches chlorophyll fluorescence, so a noon profile reads low there.",
+   "Bin each profile in 2 m (the median), fill a missing bin or two by interpolation and up to 30 m above the profile's top with its top value, and take the maximum, its depth, the sum to 100 m and the mean of the top 10 m.",
+   "Average the profiles day by day; a bloom is BLOOM_DAYS days or more above the span's median plus 5% once dips of BLOOM_GAP days or less are bridged; print each with its peak.",
+   "Plot the section, the integrated chlorophyll with the threshold and the blooms shaded, and the maximum's depth; write the per-profile and daily tables."
+  ],
+  "change": "DATASET for the profiler's fluorometer and LAT, LON for its site (the script's comment lists the three, with where their ERDDAP records end); START and END for the span (UTC; months for a bloom); NIGHT_ONLY False to keep the day profiles; INTEGRATE_TO for the depth the chlorophyll is summed to; BLOOM_ABOVE_MEDIAN, BLOOM_DAYS and BLOOM_GAP for what counts as a bloom.",
+  "pitfalls": [
+   "The bloom threshold is relative to the span asked for: a winter-only span (Oregon Offshore, January to April 2022: median 46.8 mg/m²) still finds 'blooms', the span's own highs. Ask for a span that holds the season's low water too, as the example's March to October does (median 60.4 mg/m², blooms to 371 mg/m² on 7 July 2025).",
+   "Daylight quenches chlorophyll fluorescence near the surface (non-photochemical quenching), so the recipe uses night profiles; a day profile's surface chlorophyll reads low.",
+   "Fluorometer chlorophyll is the factory calibration of a WET Labs ECO sensor, which reads about twice the chlorophyll extracted from water samples (Roesler et al. 2017); the profiler's AC-S (task optaa_spectra) gives an independent estimate.",
+   "The profiler can profile while its fluorometer gives no usable chlorophyll: Slope Base's has it in 37-42% of its rows from March to July 2023 and its first night profiles with chlorophyll are from 19 August 2023; the script names such months.",
+   "The profilers' ERDDAP records end at different times: Oregon Offshore 2026-08-03, Slope Base 2026-08-16 (and its fluorometer has no rows from September to December 2025), Axial Base 2026-10-26; a profiler can sit parked at its platform for months (Axial Base May to July 2025).",
+   "The fluorometer's chlorophyll at depth is not zero (-0.06 to 0.05 µg/L below 150 m): the instrument's offset, which adds about 1-5 mg/m² to the 100 m sum."
+  ],
+  "sources": [
+   {
+    "title": "OOI ERDDAP",
+    "url": "https://erddap.dataexplorer.oceanobservatories.org/erddap/index.html"
+   },
+   {
+    "title": "OOI Quality Control",
+    "url": "https://oceanobservatories.org/quality-control/"
+   },
+   {
+    "title": "Siegel, Doney and Yoder 2002, The North Atlantic spring phytoplankton bloom and Sverdrup's critical depth hypothesis, Science 296, 730-733",
+    "url": "https://doi.org/10.1126/science.1069174"
+   },
+   {
+    "title": "Roesler et al. 2017, Recommendations for obtaining unbiased chlorophyll estimates from in situ chlorophyll fluorometers, Limnology and Oceanography: Methods 15, 572-585",
+    "url": "https://doi.org/10.1002/lom3.10185"
+   }
+  ],
+  "match": {
+   "task": "\\b(?:profiles?|bloom\\w*|(?:deep |subsurface )?chlorophyll (?:max(?:imum|ima)?|peak|layer)|dcm|scm|integrated chlorophyll|chlorophyll inventory|column chlorophyll|phytoplankton (?:biomass|blooms?)|spring bloom)\\b",
+   "about": "\\b(?:chlorophyll|chl(?:-a)?|fluoromet\\w*|flort\\w*|phytoplankton|algae|algal|blooms?)\\b"
+  }
+ },
+ {
+  "id": "euphotic_depth",
+  "title": "Get the euphotic depth and light attenuation (Kd of PAR) from a shallow profiler's PAR sensor",
+  "script": "recipes/euphotic_depth.py",
+  "instruments": null,
+  "summary": "Reads a shallow profiler PAR sensor's (PARAD) photosynthetically available radiation and pressure from OOI ERDDAP a month at a time, splits the record into profiles, keeps those with the sun at least 30° high, bins each in 1 m, fits ln(PAR) against depth over the top 15 m for the light just below the surface (E0) and the near-surface Kd, finds the euphotic depth where PAR first falls under 1% of E0, and plots sample profiles with the euphotic depth and Kd over the span, writing the per-profile and daily values as CSV.",
+  "steps": [
+   "Request time, pressure, PAR and its QARTOD flag from the PAR sensor's ERDDAP dataset a month at a time (about a row a minute); drop flags 4 and 9.",
+   "Split the record into profiles (each climb from the ~190 m platform spanning 100 m or more), time each by its top and keep those with the sun SUN_MIN or more above the horizon (NOAA's formula): two or three a day.",
+   "Bin each profile in 1 m (the median: waves and clouds flicker the light) and keep bins above MIN_PAR (the sensor's noise); skip a profile whose top is deeper than 20 m.",
+   "Fit ln(PAR) to depth over the top NEAR_SURFACE_M m: the slope is the near-surface Kd and the intercept the light just below the surface, E0.",
+   "The euphotic depth is the first bin below the top where PAR is under 1% of E0 (no single Kd is assumed: a deeper chlorophyll layer darkens the water faster); the euphotic zone's mean Kd is ln(100) over it.",
+   "Plot some profiles as % of E0, the euphotic depth (each profile and the daily median) and both Kd's; write the tables."
+  ],
+  "change": "DATASET for the PAR sensor and LAT, LON for its site (the comment lists the three); START and END for the span (UTC); SUN_MIN for how high the sun must be; NEAR_SURFACE_M for the layer E0 and the near-surface Kd come from; MIN_PAR for the noise floor.",
+  "pitfalls": [
+   "The profiler's top is 7-10 m below the surface, so E0 is extrapolated from the top 15 m; the euphotic depth is relative to that E0, not to a deck sensor.",
+   "Only noon profiles count: at a low sun the profile is mostly sky light and the 1% depth is shallower. With SUN_MIN 30° the profilers give two or three a day (220 of 659 profiles at Slope Base, May to July 2025).",
+   "Measured, summer: Slope Base (May-July 2025) euphotic depth 22-64 m, median 48 m, near-surface Kd 0.105 /m, shallowest during a bloom on 7 July; Oregon Offshore (June-August 2025) 12-60 m, median 34 m, Kd 0.138 /m; Axial Base (June-August 2024) 42-88 m, median 60 m, Kd 0.083 /m.",
+   "PAR below about 0.05 µmol m⁻² s⁻¹ is the sensor's noise: at noon in clear water 1% of E0 is ~10, well above it.",
+   "A profiler can sit parked at its platform for months (Axial Base May to July 2025; Oregon Offshore June 2023 to July 2024): the script stops with 'no profile' then."
+  ],
+  "sources": [
+   {
+    "title": "OOI ERDDAP",
+    "url": "https://erddap.dataexplorer.oceanobservatories.org/erddap/index.html"
+   },
+   {
+    "title": "OOI instrument class: PARAD, photosynthetically available radiation",
+    "url": "https://oceanobservatories.org/instrument-class/parad/"
+   },
+   {
+    "title": "Kirk 2011, Light and Photosynthesis in Aquatic Ecosystems, 3rd edition, Cambridge University Press",
+    "url": "https://doi.org/10.1017/CBO9781139168212"
+   },
+   {
+    "title": "NOAA Global Monitoring Laboratory, General Solar Position Calculations",
+    "url": "https://gml.noaa.gov/grad/solcalc/solareqns.PDF"
+   }
+  ],
+  "match": {
+   "task": "\\b(?:euphotic(?: zone| depth| layer)?|1 ?% (?:light|light level|of (?:the )?(?:surface )?light)|light (?:attenuation|penetration|extinction|profiles?)|attenuation coefficients?|extinction coefficients?|kd(?:\\(?par\\)?)?|compensation depth|how (?:deep|far) (?:does )?(?:the )?(?:sun)?light (?:go|reach|penetrate)\\w*)\\b",
+   "about": "\\b(?:par|parad\\w*|photosynthetic\\w* (?:active|available) radiation|(?:sun)?light|euphotic(?: zone| depth)?)\\b"
+  }
+ },
+ {
+  "id": "spectral_irradiance",
+  "title": "Get Kd at each wavelength (Kd(490) and the rest) from a shallow profiler's spectral irradiance sensor",
+  "script": "recipes/spectral_irradiance.py",
+  "instruments": null,
+  "summary": "Reads a shallow profiler spectral irradiance sensor's (SPKIR, Satlantic OCR-507: downwelling irradiance at 412, 443, 490, 510, 555, 620 and 683 nm) seven channels and pressure from OOI ERDDAP a month at a time, splits the record into profiles, keeps those near noon, sets each channel's noise floor from its night readings, fits ln(Ed) to depth over the top 20 m for Kd at each wavelength, finds each wavelength's 1% depth, and plots one profile wavelength by wavelength, the Kd spectrum and Kd(490) and Kd(443) over the span, writing the Kd table and the profile as CSV.",
+  "steps": [
+   "Request time, pressure and the seven spectir_<nm>nm channels with their QARTOD flags from ERDDAP a month at a time; keep the readings' sizes before dropping flags 4 and 9 (the dark readings are flagged).",
+   "Split the record into profiles (each climb from the ~190 m platform spanning 100 m or more) and work out the sun's height at each top.",
+   "Set each channel's noise floor at DARK_FACTOR times the 99th percentile of its night readings' size.",
+   "For each profile with the sun SUN_MIN or more high, bin it in 1 m (the median) and fit ln(Ed) to depth over FIT_M m below its top at each wavelength, from bins above the floor: the slope is Kd(λ).",
+   "The 1% depth of each wavelength: the first bin under 1% of its top value, when 1% of it is above the floor.",
+   "Plot the profile nearest SHOW, Kd's spectrum (the median and middle half of the profiles) and daily Kd(490) and Kd(443); write the tables."
+  ],
+  "change": "DATASET for the sensor and LAT, LON for its site (the comment lists the three); START and END for the span (UTC; a month is plenty); SHOW for the profile drawn wavelength by wavelength; SUN_MIN; FIT_M for the layer Kd is fitted over; DARK_FACTOR for the noise floor.",
+  "pitfalls": [
+   "The 683 nm channel is not attenuation below the first metres: what it sees there is chlorophyll fluorescence (and Raman light), so its 'Kd' (0.094 /m at Axial Base, June 2024) is far below pure water's absorption at 683 nm (~0.46 /m). Read Kd from 412-555 nm.",
+   "Red light (620 nm) is mostly gone above the profiler's top (7-10 m): its fit uses few bins, and its 1% depth (24 m at Axial Base) is close to the top.",
+   "QARTOD flags the dark readings (night, depth) as FAIL: they are within ±0.02 µW cm⁻² nm⁻¹ and below zero for several channels (all 1,063 night rows of 490, 510, 555 and 683 nm at Axial Base on 10 June 2024). The script drops them from the profiles but takes the noise floor from them.",
+   "Measured Kd(490), noon profiles: Axial Base June 2024 0.062 /m (clear, offshore; Kd lowest at 490 nm, 412 nm 0.072); Slope Base May 2025 0.072 /m; Oregon Offshore July 2025 0.106 /m (412 nm 0.171: coastal CDOM and phytoplankton absorb the blue).",
+   "Only profiles near noon count (SUN_MIN): two or three a day.",
+   "A profiler can sit parked at its platform (Axial Base May to July 2025), and a sensor's ERDDAP record can have gaps (Slope Base's SPKIR has no rows from October 2022 to July 2023): the script stops with 'no profile' then."
+  ],
+  "sources": [
+   {
+    "title": "OOI ERDDAP",
+    "url": "https://erddap.dataexplorer.oceanobservatories.org/erddap/index.html"
+   },
+   {
+    "title": "OOI instrument class: SPKIR, spectral irradiance",
+    "url": "https://oceanobservatories.org/instrument-class/spkir/"
+   },
+   {
+    "title": "Pope and Fry 1997, Absorption spectrum, 380-700 nm of pure water. II. Integrating cavity measurements, Applied Optics 36, 8710-8723",
+    "url": "https://doi.org/10.1364/AO.36.008710"
+   }
+  ],
+  "match": {
+   "task": "\\b(?:profiles?|kd\\s*\\(?\\s*\\d{3}|kd ?(?:spectr\\w*|at each wavelength|by wavelength)|(?:diffuse )?attenuation (?:coefficients?|spectr\\w*)|spectr(?:al|um|a)(?! irradiance)|wavelengths?|\\d{3} ?nm|water clarity|light (?:attenuation|penetration)|1 ?% (?:depth|light))\\b",
+   "about": "\\b(?:spectral irradiance|irradiance|spkir\\w*|ocr-?50\\d|radiometers?|downwelling (?:spectral )?irradiance|spectir\\w*)\\b"
+  }
+ },
+ {
+  "id": "optaa_spectra",
+  "title": "Get absorption and attenuation spectra, chlorophyll from the 676 nm line height and POC from an OOI AC-S spectrophotometer, with a fouling check",
+  "script": "recipes/optaa_spectra.py",
+  "instruments": null,
+  "summary": "Reads an OPTAA (WET Labs AC-S) absorption and beam attenuation spectra from OOI's Gold Copy over OPeNDAP, one in every 2 s of the span (the instrument writes 4 a second), drops the first minute of each power-on and the empty padded wavelengths, subtracts a(715) (the baseline scattering correction), and from each spectrum takes chlorophyll from the 676 nm absorption line height, POC from c(660), a(440) and the CDOM ratio a(412)/a(440); on a profiler it zeroes the line height on the water below 150 m, bins the spectra by depth and compares with the fluorometer; on the seafloor it works day by day; it follows c(660) in the deep water as a fouling check, and plots the spectra, the products and the check, writing them as CSV.",
+  "steps": [
+   "List the instrument's Gold Copy folder (streamed-optaa_sample) and keep the OPTAA files that overlap the span (the Axial Base seafloor folder also holds its CTD's files).",
+   "Read each file's times over OPeNDAP, then optical_absorption, beam_attenuation and (profilers) int_ctd_pressure for the span, one spectrum in STEP_S seconds; retry a file THREDDS answers with a server error.",
+   "Drop the wavelength columns that are empty (padded to 90), split the record into power-on bursts (a gap of a minute or more) and drop the first WARMUP_S seconds of each.",
+   "Subtract each spectrum's a(715): OOI's absorption is corrected for temperature and salinity but not always for scattering.",
+   "From each spectrum: chlorophyll = (a(676) less the line from a(650) to a(715)) / CHL_LINE_HEIGHT; POC = c(660) × POC_FACTOR; a(440); a(412)/a(440). On a profiler, subtract the line height below 150 m (DEEP_ZERO).",
+   "Follow c(660) in the deep water (below 150 m on a profiler, all of it on the seafloor) day by day: a rise through the span is most likely fouling.",
+   "Median spectra by depth bin (profilers) or by day (seafloor); on a profiler, the fluorometer's chlorophyll on the same days and bins from ERDDAP.",
+   "Plot a(λ) and c(λ), chlorophyll and POC against depth (profiler) or POC and a(440) burst by burst (seafloor), and the fouling check; write the products, the summary and the spectra."
+  ],
+  "change": "REFDES for the AC-S (the comment lists the seven with public data: three on the shallow profilers, four on the seafloor); START and END (UTC; days to a few weeks: a profiler day is 55,000 spectra); STEP_S for how many spectra are read; FLUOROMETER for the same profiler's fluorometer on ERDDAP, or None; DEPTH_BIN_M; CHL_LINE_HEIGHT and POC_FACTOR for the conversions; DEEP_ZERO.",
+  "pitfalls": [
+   "Fouling ruins most of a deployment: in the Gold Copy, c(650) reads 0.04-0.25 /m in a deployment's first weeks and 0.7-4.3 /m months later (Slope Base profiler 2025-2026: 0.05 at the start, 1.45 mid-deployment, 4.3 at the end). Use a span soon after a deployment began (the deployment number is in each file's name) and check the deep water's c(660).",
+   "OOI's absorption is not always corrected for scattering: a(715) was -0.021 /m at Axial Base's profiler in August 2025, +0.054 at Axial Base's seafloor in September 2024 and exactly 0 at Slope Base's profiler in August 2026. The script subtracts it (this does not change the line height).",
+   "The line height carries an instrument offset: 0.0097 /m (0.49 mg/m³) in the water below 150 m at Axial Base in August 2025, -0.0047 /m at Slope Base in August 2025, -0.30 mg/m³ at the Axial Base seafloor (2,600 m). On a profiler the script subtracts the deep value; on the seafloor it does not report chlorophyll.",
+   "The AC-S and the fluorometer disagree on chlorophyll: at Axial Base (August 2025, 42 m) the line height gave 0.44 mg/m³ and the fluorometer 2.47 µg/L; WET Labs fluorometers read about twice extracted chlorophyll (Roesler et al. 2017), and CHL_LINE_HEIGHT (0.020 m²/mg, the RCA's QC tools' value) varies with the phytoplankton.",
+   "The profilers' AC-S is on for two ~63-minute profiles a day, near local noon and midnight (21:00 and 07:40 UTC at Axial Base); the seafloor ones for a few minutes about every hour (302 bursts in 14 days at Axial Base), so WARMUP_S drops a large share of a seafloor burst (14,629 of 23,056 spectra kept).",
+   "The wavelength arrays are padded to 90 with empty channels; a spectrum's ends (below 410 and above 720 nm) are noisy.",
+   "THREDDS answers some OPTAA files with a server error (500, java.io.EOFException): the Axial Base profiler's file for 10-12 August 2025 failed on every try on 18 November 2026, so the example has 24 of its span's ~28 profiles. The script retries a file three times, then skips it and says so.",
+   "The deep profilers' AC-S (RS03AXPD-DP03A-05-OPTAAC302, RS01SBPD-DP01A-05-OPTAAC102) are only through OOI's M2M API, which needs an account."
+  ],
+  "sources": [
+   {
+    "title": "OOI Gold Copy THREDDS catalog",
+    "url": "https://thredds.dataexplorer.oceanobservatories.org/thredds/catalog/ooigoldcopy/public/catalog.html"
+   },
+   {
+    "title": "OOI instrument class: OPTAA, absorption spectrophotometer",
+    "url": "https://oceanobservatories.org/instrument-class/optaa/"
+   },
+   {
+    "title": "Roesler and Barnard 2013, Optical proxy for phytoplankton biomass in the absence of photophysiology: rethinking the absorption line height, Methods in Oceanography 7, 79-94",
+    "url": "https://doi.org/10.1016/j.mio.2013.12.003"
+   },
+   {
+    "title": "Cetinić et al. 2012, Particulate organic carbon and inherent optical properties during 2008 North Atlantic Bloom Experiment, JGR Oceans 117, C06028",
+    "url": "https://doi.org/10.1029/2011JC007771"
+   },
+   {
+    "title": "Zaneveld, Kitchen and Moore 1994, Scattering error correction of reflecting-tube absorption meters, Proc. SPIE 2258, Ocean Optics XII",
+    "url": "https://doi.org/10.1117/12.190095"
+   },
+   {
+    "title": "OOI ooi-data-explorations, OPTAA processing",
+    "url": "https://github.com/oceanobservatories/ooi-data-explorations"
+   }
+  ],
+  "match": {
+   "task": "\\b(?:absorption|(?:beam )?attenuation|spectra|spectrum|line height|a ?\\(?676\\)?|c ?\\(?660\\)?|poc|particulate organic carbon|cdom|(?:bio)?fouling|fouled|pigments?|scattering correction)\\b",
+   "about": "\\b(?:optaa\\w*|ac-?s|spectrophotometers?|absorption (?:and|&) attenuation|absorption meters?|optical absorption|beam attenuation)\\b"
+  }
+ },
+ {
+  "id": "particle_backscatter",
+  "title": "Map particle backscatter (bbp) through the water column from a deep profiler, with the bottom nepheloid layer",
+  "script": "recipes/particle_backscatter.py",
+  "instruments": null,
+  "summary": "Reads a deep profiler backscatter fluorometer's (FLNTU) particle backscatter (bbp), chlorophyll and pressure from OOI ERDDAP a month at a time, keeps the deep water's samples that QARTOD fails (they are clear water below the test's floor), builds the median profile in 10 m bins, finds the clear-water minimum below 500 m and the bottom nepheloid layer (the bins from the bottom up that stay 20% or more above it), follows the bottom 100 m's bbp day by day against the clear water's, and plots every sample by time and depth (log colour), the mean profile with the layer, and the daily series, writing the profile and the daily values as CSV.",
+  "steps": [
+   "Request time, pressure, bbp (flubsct), chlorophyll and bbp's QARTOD flag from the deep profiler's ERDDAP dataset a month at a time (~350,000 rows a month at Slope Base); a month with no data is skipped (the records have gaps of months).",
+   "Drop only flag 9 and non-positive values: QARTOD's gross-range test fails most clear deep water.",
+   "Median bbp and chlorophyll in BIN_M bins with 20 samples or more.",
+   "The clear-water minimum below 500 m; the bottom nepheloid layer is the run of bins from the deepest up that stay more than EXCESS above it.",
+   "Day by day: the median bbp of the bottom 100 m and of the clear water's depth ±100 m.",
+   "Plot the section (log colour), the profile with the clear water, the threshold and the layer, the chlorophyll, and the daily series; write the tables."
+  ],
+  "change": "DATASET for the deep profiler's FLNTU (the comment lists the three, with their records' spans; a shallow profiler's FLORT works too, from 200 m up); START and END (UTC; a month a request); BIN_M; EXCESS for what counts as the layer; DROP.",
+  "pitfalls": [
+   "QARTOD fails most deep-water bbp: 28,812 of 34,359 rows at Slope Base (1-3 Oct 2023) and 129,099 of 134,084 at Axial Base (1-14 Oct 2023), their medians 0.0005-0.0012 /m depth band by depth band: clear ocean water below the gross-range test's floor. Do not drop flag 4 here.",
+   "The deep profilers' ERDDAP data are the recovered records: Slope Base 2018-07 to 2024-02, Axial Base to 2024-03, Oregon Offshore to 2025-08, in spans of weeks to months (Slope Base: Sept 2022 to April 2023 and Sept 2023 to Feb 2024; Axial Base: Sept 2022 to Jan 2023 and Sept 2023 to March 2024); a request between them returns nothing.",
+   "Measured: Slope Base (Feb 2023) clear water 0.00069 /m at 2,325 m, a bottom nepheloid layer from 2,765 m down to 2,935 m, up to 1.9x; Axial Base (Oct 2023) clear water 0.00054 /m at 1,395 m, layer from 2,505 m, 1.5x; Oregon Offshore (Mar 2025, ~580 m) clear water 0.00106 /m at 325 m, layer from 515 m, 3.2x.",
+   "The profiler stops some metres above the seafloor, so the layer's true bottom is below the deepest bin.",
+   "The FLNTU's chlorophyll at depth (0.02-0.05 µg/L at 1,000-2,900 m) is the instrument's offset, not phytoplankton.",
+   "bbp is quantized at the deep values (steps of about 0.00003-0.00004 /m): use medians, not single samples.",
+   "Single samples spike to 0.01-0.1 /m and more (fish, aggregates, the profiler's own stirring): the medians and the log colour scale keep them from setting the picture."
+  ],
+  "sources": [
+   {
+    "title": "OOI ERDDAP",
+    "url": "https://erddap.dataexplorer.oceanobservatories.org/erddap/index.html"
+   },
+   {
+    "title": "OOI Quality Control",
+    "url": "https://oceanobservatories.org/quality-control/"
+   },
+   {
+    "title": "Gardner, Richardson and Mishonov 2018, Global assessment of benthic nepheloid layers and linkage with upper ocean dynamics, Earth and Planetary Science Letters 482, 126-134",
+    "url": "https://doi.org/10.1016/j.epsl.2017.11.008"
+   }
+  ],
+  "match": {
+   "task": "\\b(?:(?<!/)backscatter\\w*|bbp|b_?bp|nepheloid(?: layers?)?|(?<!/)turbid\\w*|particles?|particulates?|suspended (?:sediment|matter|particles)|resuspen\\w*|sediment(?: plumes?)?|cloudy|cloudiness)\\b",
+   "about": "\\b(?:deep profilers?|wire[- ]following|wfp|flntu\\w*|flort\\w*|backscatter\\w*|bbp|turbidity|nepheloid|DP0[13][AB]|(?:rs01sbpd|rs03axpd|ce04ospd)\\w*)\\b"
+  }
+ },
+ {
+  "id": "mixed_layer_depth",
+  "title": "Find a shallow profiler's mixed layer depth and stratification (N²), profile by profile",
+  "script": "recipes/mixed_layer_depth.py",
+  "instruments": null,
+  "summary": "Reads a shallow profiler's CTD (pressure, temperature, salinity, with QARTOD flags) from OOI ERDDAP a month at a time, splits it into profiles, bins each ascent to 1 m, computes potential density (sigma0) and the buoyancy frequency squared (N²) with TEOS-10, finds the mixed layer depth by a density threshold (0.03 kg/m³ above the value at 10 m, de Boyer Montégut et al. 2004), leaves out profiles that did not reach the reference depth or whose deep density shows a failing conductivity cell, and plots sigma0 and N² against depth and time with the mixed layer depth and its daily median; it writes each profile's mixed layer depth, top, bottom and strongest N² as CSV.",
+  "steps": [
+   "Request the CTD's pressure, temperature and practical salinity with their QARTOD flags a month at a time (about one row every 20-30 s, about 100,000 rows a month); a month with no rows (ERDDAP answers 404) is skipped; values flagged 4 or 9 are dropped.",
+   "Take depth from pressure (gsw.z_from_p) and split the record into profiles: the profiler parks at its platform (about 190-200 m) and climbs to near the surface about nine times a day; a profile starts each time it comes back down past DEEP (150 m) having been above 50 m, so depth wavering about 150 m does not split one.",
+   "Use each profile's ascent (from its deepest sample before its shallowest to its shallowest), binned to BIN (1 m) by medians; compute absolute salinity, conservative temperature, sigma0 and N² (gsw.Nsquared) between bins.",
+   "The mixed layer depth is the first depth below REF_DEPTH (10 m) where sigma0 exceeds its value at REF_DEPTH by THRESHOLD (0.03 kg/m³), interpolated between bins; a profile whose top is deeper than REF_DEPTH + 2 m has no reference and is left blank, and one never exceeding the threshold is recorded at its bottom ('deeper than the profile').",
+   "Leave out profiles whose sigma0 at 100 m is more than 0.5 kg/m³ from the span's median (a fouled conductivity cell reads salinity far too low), and say on which days.",
+   "Plot sigma0 and log10 N² against depth and time with the mixed layer depth, a blank column in gaps of 6 h or more, and the mixed layer depth of each profile with its daily median."
+  ],
+  "change": "DATASET, LAT and LON for the profiler (ooi-rs01sbps-sf01a-2a-ctdpfa102 Slope Base 44.53, -125.39; ooi-rs03axps-sf03a-2a-ctdpfa302 Axial Base 45.83, -129.75; ooi-ce04osps-sf01b-2a-ctdpfa107 Oregon Offshore 44.37, -124.95); START and END for the span (UTC); REF_DEPTH and THRESHOLD for the definition (0.03 kg/m³ from 10 m is de Boyer Montégut's; 0.125 kg/m³ is an older, coarser one); BIN for the depth step.",
+  "pitfalls": [
+   "The profiler stays deeper in heavy seas: at Slope Base from September to November 2025, 124 of 800 profiles stopped deeper than 12 m and have no mixed layer depth from 10 m; a deeper REF_DEPTH (15-20 m) keeps them but misses mixed layers shallower than it.",
+   "A mixed layer shallower than REF_DEPTH cannot be seen: in September 2025 at Slope Base most profiles gave 10.1-11 m, meaning the density rose just below the reference (a warm surface layer).",
+   "Salinity can fail without a QARTOD flag: at Slope Base from 23 October to 3 November 2025 sigma0 at 100-190 m read 22.5-24.5 kg/m³ instead of about 26.1, on 102 profiles; the script leaves them out and names the days. Check the sigma0 section for such blocks.",
+   "The profiler is sometimes parked for weeks: Oregon Offshore stayed at 159-197 m through June and July 2024, Slope Base at 187-191 dbar on 1-3 October 2023, Axial Base June-August 2025. If it never rose above 50 m the script stops and says so; choose another span.",
+   "Salinity failed the same way at Oregon Offshore from 26 June to 7 July 2025 (95 profiles left out); in April-May 2024 at Axial Base one profile was.",
+   "Measured: Axial Base, April-May 2024, the mixed layer shoaled from about 60-70 m to 20-40 m as spring restratified (median 36 m, 452 of 461 profiles); Oregon Offshore June-July 2025 and Slope Base September 2025 about 10-11 m (summer); Slope Base October-November 2025 deepened to 25-40 m.",
+   "ERDDAP's profiler CTD is about one row every 20-30 s, about 2 m apart on an ascent; for the full 1 Hz record use the Gold Copy route in the CTD's download recipe.",
+   "N² from 1 m bins is noisy (internal waves, sensor lag between temperature and conductivity); the depth of strongest N² is a pycnocline estimate, not a smooth one."
+  ],
+  "sources": [
+   {
+    "title": "de Boyer Montégut et al. 2004, Mixed layer depth over the global ocean: An examination of profile data and a profile-based climatology, JGR Oceans",
+    "url": "https://doi.org/10.1029/2004JC002378"
+   },
+   {
+    "title": "TEOS-10 Gibbs SeaWater toolbox, gsw",
+    "url": "https://teos-10.github.io/GSW-Python/"
+   },
+   {
+    "title": "OOI ERDDAP: Slope Base shallow profiler CTD",
+    "url": "https://erddap.dataexplorer.oceanobservatories.org/erddap/tabledap/ooi-rs01sbps-sf01a-2a-ctdpfa102.html"
+   },
+   {
+    "title": "OOI Quality Control",
+    "url": "https://oceanobservatories.org/quality-control/"
+   }
+  ],
+  "match": {
+   "task": "\\b(?:mixed[- ]layers?(?: depths?)?|mlds?|(?:profile by profile|each profile|per profile)|n2|n²|n\\^2|buoyancy frequenc\\w*|brunt[- ]v\\w+|stratification|stratified|pycnoclines?|thermoclines?|density thresholds?|surface layers?)\\b",
+   "about": "\\b(?:ctds?|ctdpf\\w*|ctdbp\\w*|profil\\w*|SF0[13][AB]|PC0[13][AB]|science pod|seafloor ctd|platform ctd|temperatures?|salinity|density|sigma[- ]?(?:0|theta|t)|water column)\\b"
+  }
+ },
+ {
+  "id": "ctd_climatology_anomaly",
+  "title": "Build a fixed CTD's daily climatology and find its anomalies, warm and cold events (marine heatwaves)",
+  "script": "recipes/ctd_climatology_anomaly.py",
+  "instruments": null,
+  "summary": "Asks OOI ERDDAP for a fixed CTD's daily means and daily sample counts computed on the server (orderByMean, orderByCount), years at a time, leaving out samples flagged as failed or missing; builds a day-of-year climatology with its 10th and 90th percentiles from a base period (an 11-day window, smoothed by a 31-day running mean: Hobday et al. 2016's marine heatwave method); finds the anomalies and the warm and cold events of 5 days or more beyond the percentiles; plots the daily values over the climatology band and the anomaly with the events shaded; writes the daily table and the events as CSV.",
+  "steps": [
+   "Ask ERDDAP for the variable's daily mean and daily count with orderByMean(\"time/1day\") and orderByCount(\"time/1day\"), with the constraint VARIABLE_qc_agg<4 so samples flagged 4 (fail) or 9 (missing) are left out: twelve years arrive in about 5 s instead of millions of rows.",
+   "Blank days with fewer than MIN_SAMPLES good samples (ERDDAP's OOI CTDs have about one row a minute, 1,440 a day).",
+   "For each day of the year pool every value within WINDOW days (5) across the base years and take the mean, the PERCENTILE (90th) and its complement (10th); smooth the three with a SMOOTH-day (31) running mean around the year.",
+   "Anomaly = daily mean - climatology. An event is a run of MIN_DAYS (5) or more days above the 90th percentile (warm) or below the 10th (cold), runs two days or less apart joined; each has its start, end, length, peak day and peak anomaly.",
+   "Plot the daily means over the climatology and its percentile band, and the anomaly with warm events red and cold blue."
+  ],
+  "change": "DATASET for the CTD (its download recipe gives its ERDDAP dataset: seafloor CTDs such as ooi-rs01slbs-lj01a-12-ctdpfb101, 200 m platform CTDs such as ooi-rs03axps-pc03a-4a-ctdpfa303, the Oregon Shelf and Offshore seafloor CTDBPs ooi-ce02shbp-lj01d-06-ctdbpn106 and ooi-ce04osbp-lj01c-06-ctdbpo108); VARIABLE (sea_water_temperature, sea_water_practical_salinity, or another with a _qc_agg flag); START and END for the years; CLIMATOLOGY for the base period; PERCENTILE and MIN_DAYS for the events.",
+  "pitfalls": [
+   "A fixed CTD's variable names have no _profiler_depth_enabled ending; a profiler's CTD moves through the water column, so its daily mean is not one depth's and this method does not apply.",
+   "The climatology includes the events it is used to find: with the Axial Base 200 m platform CTD (2014-2026) the 2015-2016 warm anomaly (the 'Blob', +0.5 to +0.7 °C at 200 m) is part of the base; a shorter or earlier base period changes which days count as events.",
+   "With few years each day of the year rests on few values: 3 years is the least the script accepts, and the percentiles of a 3-year base are rough.",
+   "Some datasets end years early on ERDDAP: the Slope Base 200 m platform CTD (ooi-rs01sbps-pc01a-4a-ctdpfa103) ends in July 2023; the Oregon Shelf CTDBP has gaps (none from February to July 2023 or from December 2025 to July 2026). The script prints how many days have data.",
+   "ERDDAP's daily means are of its one-a-minute rows, not of every sample; this does not matter for daily values.",
+   "Measured: the Oregon Shelf seafloor CTDBP (80 m) is warmest in winter (about 10.5 °C, downwelling brings surface water down) and coldest in summer upwelling (about 7.5 °C); its largest warm anomalies were +4.3 °C in late 2014 and +3.9 °C in late 2016, its longest cold event 33 days in January-February 2025 (-2.3 °C).",
+   "Events from a deep instrument are not surface heatwaves: at 200 m and on the seafloor they follow water masses, upwelling and eddies as much as surface warming."
+  ],
+  "sources": [
+   {
+    "title": "Hobday et al. 2016, A hierarchical approach to defining marine heatwaves, Progress in Oceanography",
+    "url": "https://doi.org/10.1016/j.pocean.2015.12.014"
+   },
+   {
+    "title": "ERDDAP tabledap documentation, orderByMean, orderByCount, orderByMinMax",
+    "url": "https://erddap.dataexplorer.oceanobservatories.org/erddap/tabledap/documentation.html"
+   },
+   {
+    "title": "OOI ERDDAP",
+    "url": "https://erddap.dataexplorer.oceanobservatories.org/erddap/index.html"
+   },
+   {
+    "title": "OOI Quality Control",
+    "url": "https://oceanobservatories.org/quality-control/"
+   }
+  ],
+  "match": {
+   "task": "\\b(?:climatolog\\w*|anomal\\w*|(?:marine )?heat ?waves?|cold (?:spells?|events?)|warm (?:events?|spells?)|seasonal cycles?|day[- ]of[- ](?:the[- ])?year|percentiles?|unusual(?:ly)? (?:warm|cold|salty|fresh)|(?:warmer|colder) than (?:normal|usual|average)|normal for the (?:time of )?year|baselines?|extremes?)\\b",
+   "about": "\\b(?:ctds?|ctdpf\\w*|ctdbp\\w*|seafloor ctd|platform ctd|temperatures?|salinity|bottom water|sea ?water|ocean|200 ?m platform|seafloor)\\b"
+  }
+ },
+ {
+  "id": "ctd_intercomparison",
+  "title": "Compare a profiler's CTD with a fixed CTD at the same depth: offsets and drift",
+  "script": "recipes/ctd_intercomparison.py",
+  "instruments": null,
+  "summary": "Reads a fixed CTD (seafloor or 200 m platform) from OOI ERDDAP and finds its pressure, then asks ERDDAP for only the profiler's samples within a few dbar of that pressure, pairs each with the fixed CTD's nearest sample in time, groups the pairs into visits (a profile passing the depth), and gives the profiler-minus-fixed offset of temperature and salinity with its spread, monthly medians and drift; it plots both CTDs at the visits and the differences over time, and writes the visits as CSV.",
+  "steps": [
+   "Read the fixed CTD's pressure, temperature and salinity for the span a month at a time (QARTOD 4 and 9 dropped) and take its median pressure: the depth of the comparison.",
+   "Ask ERDDAP for the profiler's samples (its names end _profiler_depth_enabled) with a pressure constraint, within TOLERANCE dbar of that pressure: only those rows arrive.",
+   "Pair each profiler sample with the fixed CTD's nearest sample within MAX_LAG (pandas merge_asof), and group pairs less than an hour apart into one visit, averaged.",
+   "Report each variable's profiler-minus-fixed median, interquartile range, monthly medians and a straight-line drift per 30 days.",
+   "Plot both CTDs at the visits and their difference with a running median, the y axes set to the 0.5-99.5 percentiles so a few spikes do not hide the rest."
+  ],
+  "change": "PROFILER and FIXED for the pair (deep profiler and seafloor CTD: ooi-rs01sbpd-dp01a-01-ctdpfl104 with ooi-rs01slbs-lj01a-12-ctdpfb101 at Slope Base, ooi-rs03axpd-dp03a-01-ctdpfl304 with ooi-rs03axbs-lj03a-12-ctdpfb301 at Axial Base, ooi-ce04ospd-dp01b-01-ctdpfl105 with ooi-ce04osbp-lj01c-06-ctdbpo108 at Oregon Offshore; shallow profiler and its 200 m platform CTD: the SF0xx-2A-CTDPFA and PC0xx-4A-CTDPFA datasets); LAT; START and END (both must have data in the span); TOLERANCE in dbar; MAX_LAG; VARIABLES.",
+  "pitfalls": [
+   "The two seldom sit at the same depth: the Slope Base deep profiler stops at about 2,935 dbar and the seafloor CTD is at 2,947 dbar, so TOLERANCE is 15 dbar there; if no sample is near, the script prints the profiler's pressure range for the span.",
+   "Near 200 m the water changes fast with depth: a shallow profiler against its 200 m platform CTD needs a small TOLERANCE (3 dbar). At Oregon Offshore (June-August 2024) 15 dbar paired samples a median 3.8 dbar shallower and gave +0.048 °C; 3 dbar gave +0.026 °C and -0.012 in salinity. The script prints the pressure difference of the pairs and warns when it is over 3 dbar.",
+   "Measured: Axial Base deep profiler minus seafloor CTD, September-December 2024, +0.0046 °C and +0.0050 in salinity (465 visits).",
+   "Deep profilers have long gaps on ERDDAP (Slope Base: none from February 2016 to July 2018, and only months in most years); check the profiler's coverage first (the erddap_coverage task).",
+   "A difference within a few dbar is not only instrument error: near the seafloor, and at a vent field, the water itself differs over metres. At Slope Base (October 2023 to January 2024) the deep profiler read 0.0016 °C colder and 0.0067 fresher than the seafloor CTD, the salinity offset growing to about -0.009 in January 2024.",
+   "The shallow profiler parks at its platform between profiles, so many samples near the platform CTD's depth are from the parked profiler, which is useful: same water, same time.",
+   "Salinity differences of 0.001-0.01 are within what two calibrated SBE CTDs agree to over months; a jump or a steady drift is the sign of fouling or a calibration change, and a recovery and redeployment resets it."
+  ],
+  "sources": [
+   {
+    "title": "OOI ERDDAP",
+    "url": "https://erddap.dataexplorer.oceanobservatories.org/erddap/index.html"
+   },
+   {
+    "title": "pandas.merge_asof",
+    "url": "https://pandas.pydata.org/docs/reference/api/pandas.merge_asof.html"
+   },
+   {
+    "title": "OOI Quality Control",
+    "url": "https://oceanobservatories.org/quality-control/"
+   },
+   {
+    "title": "TEOS-10 Gibbs SeaWater toolbox, gsw",
+    "url": "https://teos-10.github.io/GSW-Python/"
+   }
+  ],
+  "match": {
+   "task": "\\b(?:compar\\w*|intercompar\\w*|cross[- ]?(?:check\\w*|calibrat\\w*|validat\\w*)|offsets?|drift\\w*|agree\\w*|disagree\\w*|differences?|bias\\w*|discrepanc\\w*|versus|vs\\.?|against|consisten\\w*)\\b",
+   "about": "\\b(?:ctds?|ctdpf\\w*|ctdbp\\w*|profilers?|deep profilers?|shallow profilers?|seafloor ctd|platform ctd|200 ?m platform|SF0[13][AB]|DP0[13][AB]|PC0[13][AB])\\b"
+  }
+ },
+ {
+  "id": "tidal_ellipses",
+  "title": "Fit tidal current ellipses (M2, S2, K1 ...) to an ADCP's currents at each depth",
+  "script": "recipes/tidal_ellipses.py",
+  "instruments": null,
+  "summary": "Reads an OOI ADCP's east, north and error velocity from its Gold Copy stream through OPeNDAP, makes hourly means per depth bin (leaving out samples with large error velocity and blanking hours with too few left), fits the tides to each bin's east and north velocity together with UTide, and gives each tide's current ellipse against depth: semi-major and semi-minor axes, the sense of rotation, the inclination of the major axis and the phase; it plots them and the first tide's ellipses at three depths, and writes the table as CSV.",
+  "steps": [
+   "List the stream's Gold Copy files that overlap the span (its folder also holds the CTD files used to process it) and read only east, north and error velocity and the bin depths through OPeNDAP.",
+   "Leave out samples whose error velocity exceeds ERROR_MAX (0.1 m/s), average each file to hourly means, and blank an hour's bin with less than MIN_GOOD of its samples left; the ADCPs sample every 0.8-1.9 s, so a month is about 2 GB read and about 200 s.",
+   "Keep the bins with at least MIN_COVER (80%) of their hours.",
+   "Fit each bin's east and north velocity together with UTide (ordinary least squares, the site's latitude for the nodal corrections) and take each constituent's semi-major axis, semi-minor axis (negative turns clockwise), inclination (degrees counter-clockwise from east) and Greenwich phase.",
+   "Plot the axes, ellipticity, inclination and phase against depth (the angles as points: they wrap at 180° and 360°), and the first constituent's ellipse at the shallowest, middle and deepest bins."
+  ],
+  "change": "DATASET for the ADCP's Gold Copy stream (its download recipe names it: RS01SBPS-PC01A-05-ADCPTD102 and RS03AXPS-PC03A-05-ADCPTD302 at the 200 m platforms looking up, RS01SLBS-LJ01A-10-ADCPTE101 and RS03AXBS-LJ03A-10-ADCPTE303 on the seafloor at Slope Base and Axial Base, CE02SHBP-LJ01D-05-ADCPTB104 on the Oregon Shelf, CE04OSBP-LJ01C-05-ADCPSI103 at Oregon Offshore, each with -streamed-adcp_velocity_beam); LAT; START and END (29 days or more); CONSTITUENTS; ERROR_MAX, MIN_GOOD, MIN_COVER.",
+  "pitfalls": [
+   "A month is the shortest span that separates M2 from S2 and K1 from O1 (their beat periods are about 15 and 14 days); K1 and P1, and S2 and K2, need six months to a year, and with less UTide folds them together.",
+   "Hourly means of a month of 1 Hz samples take minutes to read: 30 days of the Slope Base 200 m platform ADCP took 192 s, 61 days 454 s; spans of several months risk the 15-minute limit of the sandbox, so fit month by month or average longer.",
+   "Bins near the surface (an upward-looking ADCP at 200 m) or far from a seafloor ADCP fail the screening: at Slope Base in June 2025 bins shallower than about 40 m had less than 80% of their hours and were left out.",
+   "Inclination is an axis, so 0° and 180° are the same ellipse; the plot shows points rather than lines for that reason.",
+   "Measured on the Oregon Shelf (80 m) in August 2024: M2 4.3 cm/s and K1 5.2 cm/s (diurnal shelf currents as strong as the semidiurnal); Axial Base seafloor ADCP, January 2025: M2 3.0 cm/s, K1 1.5 cm/s, nearly uniform over the 20 bins.",
+   "Measured at the Slope Base 200 m platform ADCP in June 2025: M2 semi-major 2.0-7.1 cm/s (median 3.9), strongest at about 40 m and weakest near 140 m, turning counter-clockwise below about 100 m and clockwise above; K1 about 1.4 cm/s. The depth structure is the internal (baroclinic) tide on top of the barotropic one.",
+   "Directions are where the water goes, in Earth coordinates with the magnetic variation accounted for by OOI's processing."
+  ],
+  "sources": [
+   {
+    "title": "UTide for Python",
+    "url": "https://github.com/wesleybowman/UTide"
+   },
+   {
+    "title": "Codiga 2011, Unified Tidal Analysis and Prediction Using the UTide Matlab Functions",
+    "url": "https://www.po.gso.uri.edu/~codiga/utide/2011Codiga-UTide-Report.pdf"
+   },
+   {
+    "title": "OOI Gold Copy THREDDS",
+    "url": "https://thredds.dataexplorer.oceanobservatories.org/thredds/catalog/ooigoldcopy/public/catalog.html"
+   },
+   {
+    "title": "xarray: reading OPeNDAP",
+    "url": "https://docs.xarray.dev/en/stable/user-guide/io.html"
+   }
+  ],
+  "match": {
+   "task": "\\b(?:ellipses?|semi-?major|semi-?minor|inclination|ellipticity|harmonic\\w*|constituents?|m2|s2|k1|o1|utide|t_tide|tides?|tidal|baroclinic|barotropic)\\b",
+   "about": "\\b(?:adcps?|acoustic doppler|current profilers?|ADCP\\w+|currents?|velocit\\w*|velpt\\w*|aquadopp|seafloor|200 ?m platform|platform)\\b"
+  }
+ },
+ {
+  "id": "inertial_rotary_spectrum",
+  "title": "Rotary spectra of an ADCP's currents and its near-inertial currents over time",
+  "script": "recipes/inertial_rotary_spectrum.py",
+  "instruments": null,
+  "summary": "Reads an OOI ADCP's east and north velocity from its Gold Copy stream through OPeNDAP and makes hourly means per depth bin, fills gaps of up to 3 hours, computes the rotary (clockwise and counter-clockwise) spectrum of each bin's currents by Welch's method and averages them over a depth range, with the inertial, tidal and 2f frequencies marked; band-passes the currents around the inertial frequency and plots the near-inertial kinetic energy against depth and time, with its depth mean; writes the spectra and the energy as CSV.",
+  "steps": [
+   "Hourly means of east and north velocity per bin as in adcp_currents: the ADCP's own files through OPeNDAP, samples with error velocity over ERROR_MAX left out, an hour's bin blank if less than MIN_GOOD of its samples are left.",
+   "Fill gaps of up to MAX_GAP hours by interpolation and keep the bins within DEPTHS with no longer gap (Welch needs an unbroken series).",
+   "Rotary spectra: Welch on the complex velocity w = u + iv with SEGMENT_DAYS-day segments, two-sided; negative frequencies turn clockwise, positive counter-clockwise. In the northern hemisphere inertial currents turn clockwise at f = 2Ω sin(latitude): 17.1 h at Slope Base (44.53°N), 16.7 h at Axial Base (45.83°N).",
+   "Band-pass u and v to BAND (0.8-1.2 f) with a 4th-order Butterworth filter run forwards and backwards, and take the near-inertial kinetic energy 0.5(u² + v²) in each bin.",
+   "Plot the clockwise and counter-clockwise spectra (log-log) with f, K1, M2 and 2f marked and the band shaded, the near-inertial energy against depth and time, and its daily depth mean."
+  ],
+  "change": "DATASET for the ADCP's Gold Copy stream (the same streams as tidal_ellipses); LAT for the inertial frequency; START and END (a month or more); DEPTHS for the bins to average (an upward-looking 200 m platform ADCP covers about 40-180 m; the Oregon Shelf ADCP 10-75 m; a seafloor ADCP the 100-400 m above it); SEGMENT_DAYS for the frequency resolution; BAND.",
+  "pitfalls": [
+   "The spectrum's resolution is 1/SEGMENT_DAYS cycles per day: with 8-day segments the clockwise peak at Slope Base (October-November 2025) fell in the 1.500 cpd bin (16.0 h) next to f = 1.406 cpd; near-inertial waves are often a few percent above f, and the bins are coarse.",
+   "At 44-46°N f (1.38-1.43 cpd) sits between K1 (1.00) and M2 (1.93); a band of 0.8-1.2 f keeps both tides out, a wider one does not.",
+   "Two months of hourly means read in 454 s (Slope Base 200 m platform ADCP); longer spans risk the sandbox's 15-minute limit.",
+   "Each bin's spectrum averages only its segments with no gap left after filling: the Oregon Offshore seafloor ADCP had no files for about a day on 17-18 September 2024, which leaves no gap-free month but 181 complete 8-day segments. The script says how many bins and segments it used.",
+   "Where the inertial energy is weak, the band's largest clockwise value can be M2's leakage at the band's upper edge: Oregon Offshore, 100-500 m above the 600 m seafloor, September 2024, peaked at 1.625 cpd with clockwise only 4.7 times counter-clockwise; read the spectrum, not only the printed peak.",
+   "Measured at the Axial Base 200 m platform ADCP, 40-180 m, November 2024: clockwise 102 times counter-clockwise in the band, weekly near-inertial kinetic energy rising from 9 to 64 cm²/s².",
+   "Measured at Slope Base, 40-180 m, October-November 2025: clockwise energy in the near-inertial band 73 times the counter-clockwise; the near-inertial kinetic energy rose in bursts (about 30 cm²/s² depth-mean on 6 October and 45 on 13 November) that reached deeper over days, the downward propagation of wind-forced inertial waves."
+  ],
+  "sources": [
+   {
+    "title": "Gonella 1972, A rotary-component method for analysing meteorological and oceanographic vector time series, Deep-Sea Research",
+    "url": "https://doi.org/10.1016/0011-7471(72)90002-2"
+   },
+   {
+    "title": "scipy.signal.welch",
+    "url": "https://docs.scipy.org/doc/scipy/reference/generated/scipy.signal.welch.html"
+   },
+   {
+    "title": "OOI Gold Copy THREDDS",
+    "url": "https://thredds.dataexplorer.oceanobservatories.org/thredds/catalog/ooigoldcopy/public/catalog.html"
+   },
+   {
+    "title": "Alford et al. 2016, Near-inertial internal gravity waves in the ocean, Annual Review of Marine Science",
+    "url": "https://doi.org/10.1146/annurev-marine-010814-015746"
+   }
+  ],
+  "match": {
+   "task": "\\b(?:inertial|near-?inertial|rotary|clockwise|counter-?clockwise|spectr\\w*|power spectr\\w*|psds?|periodogram|welch|oscillations?|wind[- ]driven|storms?|peaks?|energy)\\b",
+   "about": "\\b(?:adcps?|acoustic doppler|current profilers?|ADCP\\w+|currents?|velocit\\w*|velpt\\w*|aquadopp|seafloor|200 ?m platform|platform)\\b"
+  }
+ },
+ {
+  "id": "seismometer_orientation",
+  "title": "Measure which way an OOI seismometer's horizontal components point, from the Rayleigh waves of large distant earthquakes",
+  "script": "recipes/seismometer_orientation.py",
+  "instruments": "seismometers",
+  "summary": "Takes ComCat's largest earthquakes (M6.5 and up by default) 20-140 degrees away in a span, gets each one's Rayleigh wave at each OO station from EarthScope on its slowest seismometer channels (LH, 1 Hz) in one bulk request per station, and finds the horizontal direction whose motion best matches the vertical shifted a quarter cycle (a Rayleigh wave is retrograde): that direction is the radial, so with the earthquake's back-azimuth it gives where the first horizontal component (N or 1) points. Each station's measurements are averaged on the circle and compared with the azimuth in the station's metadata; it writes the measurements and each station's result as CSV and plots the measurements against back-azimuth.",
+  "steps": [
+   "Search ComCat for the largest MAX_EVENTS earthquakes of MIN_MAGNITUDE or more from START to END, 20 to 140 degrees from the RCA.",
+   "Get each station's channels and responses for the span from EarthScope, and at each earthquake its slowest seismometer channels of 1 Hz or more (LHZ, LHN or LH1, LHE or LH2) with the azimuths the metadata gives them.",
+   "For each station, one bulk request for every earthquake's window, from 10 minutes before the origin (the noise) to the Rayleigh wave's passing (its arrival at 4.2 km/s to its end at 3.0 km/s).",
+   "Remove each channel's sensitivity (the horizontals' gains differ) and filter to BAND (20-50 s).",
+   "Rotate the two horizontals through every angle and correlate each with the vertical's Hilbert transform with its sign changed (the radial motion of a retrograde Rayleigh wave); the best angle is the radial's direction in the sensor's frame, and the first horizontal points at the back-azimuth plus 180 less that angle.",
+   "Keep the measurements whose signal-to-noise ratio is MIN_SNR or more and correlation MIN_CC or more; average each station's on the circle (with the circular standard deviation) and compare with the metadata.",
+   "Write the measurements and the result as CSV and plot, for each station, the measured less the metadata's azimuth against back-azimuth: a right orientation is a flat line at 0."
+  ],
+  "change": "STATIONS for the stations (comma-separated OO codes), START and END for the span the earthquakes come from (a year has over 30 of M6.5; MAX_EVENTS takes the largest 30, which gave 2-22 measurements a station); MIN_MAGNITUDE, BAND, MIN_SNR and MIN_CC only if the question asks.",
+  "pitfalls": [
+   "From November 2025 to November 2026 the three CMG-1T broadbands (AXBA1, AXCC1, HYSB1) measured within 3 degrees of their metadata (16-22 earthquakes each, spread 7-13 degrees), and every CMG-6TF (AXEC1, AXEC3, AXID1, HYS11, HYS12) about 180 degrees from it (146-177). A result near 180 degrees is also what a reversed polarity (the vertical, or both horizontals) gives, and this method cannot tell the two apart: the script prints what the metadata would be off by if the polarity were reversed (AXEC1 -3, AXEC3 -5, AXAS1 -3, AXAS2 -6 degrees; HYS12 +37 and HYS13 +43 in 2025, AXID1 +26: their LH channels' metadata says 35 degrees, their EH channels' 0).",
+   "The metadata gives some stations different azimuths for different channel sets of the same sensor (AXID1: EHN 0, LHN 35; HYS11: EHN 0 but EHE 125, not 90 degrees apart): the script measures the LH channels and compares with their azimuths. The sensor is the same, so its measured azimuth holds for all its channels.",
+   "P-wave polarization of regional earthquakes (M5 within 15 degrees, 1-4 Hz) and of the Axial caldera's own microearthquakes (5-20 Hz) was tried and scattered by 60-100 degrees on these seafloor stations (AXCC1 gave 20 and 150 degrees from different earthquakes): use Rayleigh waves.",
+   "The noise is taken in the 10 minutes before the origin, so the signal-to-noise ratio of a distant earthquake whose P and S codas are still arriving is low; MIN_SNR 3 and MIN_CC 0.9 kept 16-22 of 30 earthquakes at the broadbands and 2-8 at the short-period stations.",
+   "Below about 0.02 Hz the seafloor's infragravity-wave noise grows, above about 0.1 Hz the microseisms, and the CMG-6TF short-period sensors' response falls (to 0.16 of its 0.05 Hz value at 0.02 Hz): keep BAND at 20-50 s.",
+   "A station's azimuth can change at a redeployment: span one deployment, or compare several spans (the station_response task lists the epochs)."
+  ],
+  "sources": [
+   {
+    "title": "Stachnik, Sheehan, Zietlow, Yang 2012, Determination of New Zealand Ocean Bottom Seismometer Orientation via Rayleigh-Wave Polarization, Seismological Research Letters",
+    "url": "https://doi.org/10.1785/0220110128"
+   },
+   {
+    "title": "Doran and Laske 2017, Ocean-Bottom Seismometer Instrument Orientations via Automated Rayleigh-Wave Arrival-Angle Measurements, BSSA",
+    "url": "https://doi.org/10.1785/0120160165"
+   },
+   {
+    "title": "USGS ComCat earthquake catalog web service",
+    "url": "https://earthquake.usgs.gov/fdsnws/event/1/"
+   },
+   {
+    "title": "EarthScope FDSN web services",
+    "url": "https://service.earthscope.org/"
+   }
+  ],
+  "match": {
+   "task": "\\b(?:orientation (?:of|errors?|checks?|offsets?|issues?|problems?|estimat\\w*)|(?:check|measur|estimat|verif|determin|find|calculat|comput|test)\\w* (?:the |its |their )?(?:true |actual |real |horizontal |sensor |seismometer )?(?:orientations?|azimuths?)|misorient\\w*|mis-orient\\w*|particle motions?|polari[sz]\\w*|rayleigh(?:[- ]waves?)?|horizontal (?:components?|channels?|orientations?)|(?:true|actual|real) (?:orientations?|azimuths?|north)|which (?:way|direction)\\b.{0,40}\\b(?:point|fac)\\w*|point\\w* where the metadata)\\b",
+   "about": "\\b(?:seism\\w*|OBS|stations?|horizontal (?:components?|channels?)|earthquakes?|quakes?|teleseism\\w*|AX(?:AS|BA|CC|EC|ID)\\d|HYS\\w*)\\b"
+  }
+ },
+ {
+  "id": "seismicity_tide",
+  "title": "Test whether Axial Seamount's earthquakes follow the ocean tide (tidal triggering), with Schuster's test",
+  "script": "recipes/seismicity_tide.py",
+  "instruments": null,
+  "summary": "Reads the Axial Seamount Earthquake Catalog (a hypo71 file a day, 100-300 caldera earthquakes a day in 2025-2026) for a span, gets an Axial BOTPT's 15-second mean bottom pressure from the OOI Gold Copy over OPeNDAP, fits the daily and faster tides to it with UTide, and gives each earthquake its tidal phase (from the tide's analytic signal: 0 at high tide, +-180 at low tide) and the tide's height then. It runs Schuster's test, gives the rate in each phase bin and each tidal height bin relative to the mean (each bin's count over the time the tide spent in it), and the test day by day, and writes them as CSV with a figure.",
+  "steps": [
+   "Read the Axial catalogue's hypo71 file of each day from START to END (eight at a time) and keep the earthquakes of MIN_MAGNITUDE or more.",
+   "Read the BOTPT's 15-second mean pressure (BOTSFLU) from every Gold Copy file overlapping the span over OPeNDAP, in dbar, and average it hourly.",
+   "Fit the tides with UTide (with a linear trend so uplift does not leak into them) and predict the daily and faster tides every 10 minutes.",
+   "Give each earthquake the tide's phase (the angle of the predicted tide's analytic signal) and height at its time.",
+   "Schuster's test: R = |sum exp(i phase)| over the N earthquakes, p = exp(-R^2/N), reported as log10 p (thousands of earthquakes give p below 1e-300); the preferred phase is the mean angle.",
+   "Count the earthquakes in PHASE_BINS phase bins and ten tidal height bins, each over the time the tide spent in it, relative to the mean rate; run the test on each day as well.",
+   "Write the earthquakes with their phases, the bins and the days as CSV, and plot the earthquakes a day with the tide, the rate by phase and the rate by height."
+  ],
+  "change": "START and END for the span (UTC, END not included; a month or more), MIN_MAGNITUDE to keep the larger earthquakes, REFDES for the BOTPT the tide is taken from (the caldera centre by default; the eastern rim or International District if asked).",
+  "pitfalls": [
+   "August-September 2026, all 13,692 earthquakes with the caldera centre's tide: p = 10^-876, most just after low tide (-146 degrees), 2.35 times the mean rate in the lowest-tide bin and 0.30 times it near high tide; October 2026, the 1,019 of M0.5 or more with the eastern rim's tide: p = 10^-8.6, preferred phase -94 degrees.",
+   "Schuster's test assumes the earthquakes are independent; a swarm (1,008 earthquakes on 24 August 2026) is many earthquakes at one or two phases, and makes p far smaller than the tidal effect alone would. The daily test and a magnitude cut show how much one swarm carries.",
+   "The tide's phase does not run evenly (a mixed tide spends more time at some phases than others), so the rate in a bin is its count over the time spent in it, not its count alone.",
+   "The tide is the BOTPT's own, at the seafloor, in dbar (about a metre of water each); its fit needs the span's pressure on the Gold Copy, whose files can end months before today.",
+   "The Axial catalogue lists only the caldera's earthquakes; its magnitudes are small (about -0.7 to 2.3 in 2026) and its daily counts depend on the network's state: compare spans with the same stations working.",
+   "The phase convention: 0 is high tide, positive on the falling tide, negative on the rising tide, +-180 low tide; published Axial results speak of earthquakes at low tide, when the ocean's load on the caldera is least."
+  ],
+  "sources": [
+   {
+    "title": "Axial Seamount Earthquake Catalog, hypo71 files",
+    "url": "http://axial.ocean.washington.edu/"
+   },
+   {
+    "title": "Scholz, Tan and Albino 2019, The mechanism of tidal triggering of earthquakes at mid-ocean ridges, Nature Communications",
+    "url": "https://doi.org/10.1038/s41467-019-10605-2"
+   },
+   {
+    "title": "Wilcock, Tolstoy, Waldhauser et al. 2016, Seismic constraints on caldera dynamics from the 2015 Axial Seamount eruption, Science",
+    "url": "https://doi.org/10.1126/science.aah5563"
+   },
+   {
+    "title": "UTide, Python",
+    "url": "https://github.com/wesleybowman/UTide"
+   },
+   {
+    "title": "OOI Gold Copy THREDDS server",
+    "url": "https://thredds.dataexplorer.oceanobservatories.org/thredds/catalog/ooigoldcopy/public/catalog.html"
+   }
+  ],
+  "match": {
+   "task": "\\b(?:tid(?:e|es|al)|tidal(?:ly)? (?:trigger\\w*|modulat\\w*|phase|stress\\w*|load\\w*)|trigger\\w*|modulat\\w*|schuster\\w*|low tides?|high tides?|ebb\\w*|spring[- ]neap|seismicity rates?|earthquake rates?|(?:rates?|numbers?|counts?) of (?:\\w+ ){0,3}(?:earthquakes|quakes|seismicity)|follow\\w* the tides?)\\b",
+   "about": "\\b(?:earthquakes?|quakes?|seismicity|swarms?|microearthquakes?|catalog(?:ue)?s?|axial(?! base)|caldera|tid(?:e|es|al))\\b"
+  }
+ },
+ {
+  "id": "rsam_tremor",
+  "title": "Track an OOI seismometer's amplitude in frequency bands (RSAM) over days, to see swarms, tremor or noise",
+  "script": "recipes/rsam_tremor.py",
+  "instruments": "seismometers",
+  "summary": "Gets a day at a time of each station's fastest vertical seismometer channel from EarthScope (four requests at once), removes its sensitivity (ground velocity), filters it to each of BANDS, and in each 10-minute window gives its mean absolute velocity (RSAM) and the median of its one-minute RMS values (which one earthquake hardly moves). For Axial stations it counts the Axial Seamount Earthquake Catalog's earthquakes an hour, to tell located earthquakes from what the catalogue does not hold. Writes the windows as CSV and plots each band on a log scale with the counts.",
+  "steps": [
+   "For each station and day, get the station's response and its fastest vertical seismometer channel (HHZ or EHZ, 200 Hz) for the day from EarthScope; days with no data are skipped.",
+   "Remove the sensitivity (the CMG-1T and CMG-6TF responses are flat over 1-50 Hz) to get ground velocity in m/s; gaps stay gaps.",
+   "Filter a copy to each band and cut it into whole minutes (as rows of an array: a day of 200 Hz is 17 million samples): each minute's mean absolute velocity and RMS.",
+   "In each WINDOW: RSAM (the minutes' mean absolute velocity) and the median one-minute RMS, in nm/s, keeping windows with half their samples.",
+   "For Axial stations, read the catalogue's hypo71 files and count its earthquakes an hour.",
+   "Write the windows as CSV and plot each band at each station on a log scale, with the catalogue's earthquakes an hour."
+  ],
+  "change": "STATIONS for the stations (OO codes), START and DAYS for the span (UTC days), BANDS for the frequency bands (Hz), WINDOW for the seconds in each value; CHANNEL only for a particular channel (e.g. \"BHZ\").",
+  "pitfalls": [
+   "22-26 August 2026 at AXCC1 and AXEC2: the swarm of 24-25 August (430 catalogue earthquakes in an hour) took AXEC2's 8-25 Hz median one-minute RMS from about 4 to 180 nm/s; the 2-8 Hz level fell from about 15 to 3.5 nm/s at both stations on 23 August with no earthquakes: 2-8 Hz on the seafloor carries the ocean's noise (weather, ships), so compare stations and bands before calling a rise tremor.",
+   "RSAM (a mean of absolute values) rises with every earthquake in its window; the median one-minute RMS rises only when most minutes are louder, as in tremor, a dense swarm or a storm.",
+   "A band above 0.45 times the sampling rate is cut there: at 200 Hz, 90 Hz; the 40 Hz SH and BH channels stop at 18 Hz.",
+   "The catalogue counts only Axial's caldera earthquakes; at Hydrate Ridge and Axial Base (AXBA1) amplitude has no catalogue to compare with.",
+   "A day of 200 Hz data is about 30-60 MB to download; EarthScope took 5-150 s a request in November 2026."
+  ],
+  "sources": [
+   {
+    "title": "Endo and Murray 1991, Real-time Seismic Amplitude Measurement, RSAM: a volcano monitoring and prediction tool, Bulletin of Volcanology",
+    "url": "https://doi.org/10.1007/BF00298154"
+   },
+   {
+    "title": "Axial Seamount Earthquake Catalog, hypo71 files",
+    "url": "http://axial.ocean.washington.edu/"
+   },
+   {
+    "title": "EarthScope FDSN web services",
+    "url": "https://service.earthscope.org/"
+   }
+  ],
+  "match": {
+   "task": "\\b(?:rsam|ssam|dsar|tremor|amplitudes?|rms|root mean square|band(?:ed|-limited)? (?:amplitudes?|power|energy)|seismic (?:energy|amplitudes?|unrest)|unrest|swarms?|envelopes? over (?:days|hours|weeks))\\b",
+   "about": "\\b(?:seism\\w*|OBS|stations?|AX(?:AS|BA|CC|EC|ID)\\d|HYS\\w*|axial|caldera|volcan\\w*)\\b"
+  }
+ },
+ {
+  "id": "hydrophone_sound_levels",
+  "title": "Calibrated sound pressure levels of an OOI hydrophone in decidecade (third-octave) bands, with their percentiles",
+  "script": "recipes/hydrophone_sound_levels.py",
+  "instruments": "hydrophones",
+  "summary": "Gets an OOI hydrophone's record with OOIPy: a low-frequency one (200 Hz, EarthScope) a day a request, every minute; a broadband one (64 kHz, the OOI raw-data archive) SAMPLE_MINUTES at the start of each hour. Each minute's Welch power spectral density (median averaging) is corrected by the hydrophone's frequency-dependent sensitivity from its calibration sheet and summed over each decidecade band (IEC 61260-1, base 10): band levels in dB re 1 uPa^2, with the broadband level. Gives each band's median each AVERAGE (hourly, daily) and over the span the levels exceeded 95, 50 and 5% of the minutes, and writes them as CSV with a figure.",
+  "steps": [
+   "Choose the hydrophone: a low-frequency one by its seismic station (AXBA1, AXCC1, AXEC2, HYS14, HYSB1) or a broadband one by its node (LJ03A, PC03A, LJ01A, PC01A, LJ01C, LJ01D).",
+   "Make the decidecade bands from FMIN to FMAX: centres 10^(n/10) Hz, edges a twentieth of a decade either side.",
+   "Download a day at a time (low-frequency) or SAMPLE_MINUTES at each hour (broadband; the current broadband hydrophone's calibration is found from OOI's deployments list, as OOIPy 1.3.0 fails for it).",
+   "For each minute, Welch's PSD with median averaging and L samples per FFT, corrected by the sensitivity (OOIPy's frequency_calibration), summed over each band with two or more frequency bins: dB re 1 uPa^2.",
+   "Each band's median each AVERAGE, and over the span its 5th, 50th and 95th percentiles (L95, L50, L5: the levels exceeded 95, 50 and 5% of the minutes).",
+   "Write the minutes, the AVERAGE medians and the percentiles as CSV; plot the broadband level and four bands over time, and the percentiles by band."
+  ],
+  "change": "HYDROPHONE for the hydrophone, START and HOURS for the span (UTC), AVERAGE for the period of the medians (\"1h\", \"1D\"); SAMPLE_MINUTES, FMIN and FMAX, L and PERCENTILES only if the question asks (None gives every minute, 5-90 Hz and 0.2 Hz bins for a low-frequency hydrophone; the first minute of each hour, 20 Hz-20 kHz and 1 Hz bins for a broadband one).",
+  "pitfalls": [
+   "HYSB1 on 1-2 October 2026: 5-90 Hz median 93.3 dB re 1 uPa^2 (5-95%: 91.4 to 96.9), the 20 Hz band loudest (89.2 dB); LJ01C on 1 October 2026 (12 one-minute samples): 20 Hz-20 kHz median 108.3 dB, loudest at 40-80 Hz (about 99 dB).",
+   "A broadband minute means downloading its 5-minute file (about 38 MB): 12 hours at one minute an hour took 53 s in the sandbox; every minute of a day would be about 11 GB, so use the low-frequency hydrophones for long spans.",
+   "For the low-frequency hydrophones the calibration is one number, the same as EarthScope's response (within 0.3 dB at 2-80 Hz at HYSB1, AXCC1 and AXBA1 on 1 October 2026); their levels at 5-8 Hz are low (52-57 dB re 1 uPa^2/Hz), and a low-frequency hydrophone stops at 100 Hz.",
+   "A band needs two frequency bins or more: with 0.2 Hz bins the lowest band kept is 5 Hz, with 1 Hz bins (broadband) about 25 Hz; raise L for lower bands.",
+   "Some broadband hydrophones' levels hardly move and peak in the highest bands: LJ03A on 1-2 October 2026 (47 minutes within 1 dB, loudest at 16 kHz), PC01A and PC03A on 1 October 2026 (loudest at 20 kHz). That is most likely the hydrophone's or platform's own noise, not the ocean's: LJ01A and LJ01C on the same day varied by 6-12 dB and were loudest at 25 and 200 Hz. Look at a spectrogram (the hydrophone_spectrogram task) before trusting such levels.",
+   "The broadband archive has days with no files (LJ01D on 20 September and 15 October 2026); the script skips those hours and says so.",
+   "Median-averaged Welch PSDs leave out short loud sounds (the broadband hydrophones' ADCP pings, a passing ship's peak minutes, earthquakes); the percentiles across minutes then show how often levels were high.",
+   "The 15-30 Hz bands carry fin whale calls in autumn and winter, 40-100 Hz ships, and the highest bands wind and rain: a band's level is all the sound in it."
+  ],
+  "sources": [
+   {
+    "title": "Ragland et al. 2022, An overview of ambient sound using Ocean Observatories Initiative hydrophones, JASA",
+    "url": "https://doi.org/10.1121/10.0009836"
+   },
+   {
+    "title": "Martin et al. 2021, Hybrid millidecade spectra: A practical format for exchange of long-term ambient sound data, JASA Express Letters",
+    "url": "https://doi.org/10.1121/10.0003324"
+   },
+   {
+    "title": "OOIPy on GitHub",
+    "url": "https://github.com/Ocean-Data-Lab/ooipy"
+   },
+   {
+    "title": "OOI Cabled Array hydrophone deployments",
+    "url": "https://github.com/OOI-CabledArray/deployments"
+   }
+  ],
+  "match": {
+   "task": "\\b(?:sound (?:pressure )?levels?|spls?|decidecade\\w*|deci-decade\\w*|millidecade\\w*|third[- ]octaves?|1/3[- ]octaves?|octave(?:[- ]bands?)?|band levels?|percentiles?|exceedance|L(?:5|10|50|90|95)|loudness|how loud|ambient (?:sound|noise)(?: levels?)?|noise levels?|dB re|medians?|hourly|daily|(?:a |one )?minutes? (?:an|each|every|per) hour)\\b",
+   "about": "\\b(?:hydrophones?|acoustic\\w*|sound\\w*|underwater|ships?|HYDBB\\w*|HYDLF\\w*|HDH|LJ0[13][ACD]|PC0[13]A|AXBA1|AXCC1|AXEC2|HYS14|HYSB1)\\b"
+  }
+ },
+ {
+  "id": "tphase_arrival",
+  "title": "Find a regional earthquake's T phase on the OOI hydrophones or seismometers, with its predicted and observed arrival",
+  "script": "recipes/tphase_arrival.py",
+  "instruments": "hydrophones",
+  "summary": "Takes an earthquake from ComCat (the largest in QUERY and REGION) or your own, and for each OO station gets from EarthScope its low-frequency hydrophone (HDH, pascals) or seismometer vertical from a minute before P to two minutes after the predicted T phase. It predicts P and S with iasp91 (TauP) and the T phase from the great-circle distance at the SOFAR channel's sound speed, filters the record to the T phase's band, takes its envelope, finds the T phase's peak after the S wave (with the apparent speed it gives) and its onset, and writes the times as CSV with a figure of the records by distance.",
+  "steps": [
+   "Find the earthquake in ComCat (QUERY and REGION, the largest) or give it as EVENT.",
+   "For each station, its distance and back-azimuth; P and S from TauP (iasp91, the earthquake's depth); T as the great-circle distance over T_SPEED (1.485 km/s).",
+   "Get CHANNEL (HDH or the seismometer's vertical) from a minute before P to two minutes after the predicted T from EarthScope, remove the sensitivity (Pa or m/s) and filter to FREQMIN-FREQMAX (3-20 Hz).",
+   "Take the envelope (the analytic signal's magnitude, smoothed over SMOOTH seconds) and its peak after halfway between S and the predicted T: the observed T, its difference from the prediction and the apparent speed (distance over its time); the onset is where the envelope, going back from the peak, was last under a fifth of it.",
+   "Measure the T and P peaks over the noise (the envelope's median before P).",
+   "Write the times as CSV and plot each station's record and envelope by distance, with P, S and T marked."
+  ],
+  "change": "QUERY (starttime, endtime and minmagnitude around the earthquake asked for) and REGION, or EVENT with its time and location; STATIONS for the stations; CHANNEL \"HDH\" for the hydrophones or \"?HZ\" for the seismometers' verticals; FREQMIN and FREQMAX and T_SPEED only if the question asks.",
+  "pitfalls": [
+   "The M5.4 of 28 September 2026 04:41 UTC (50.2 N, 129.9 W, 470-490 km north of Axial): T began 27-29 s and peaked 13-17 s before the 1.485 km/s prediction at AXCC1, AXEC2 and AXBA1 (1.55-1.57 km/s apparent: part of the path is fast rock between the earthquake and the slope where it turns into sound), and within 9 s at HYSB1 and HYS14 (1.46-1.51 km/s, 720 km); its envelope was 23-189 times the noise.",
+   "On the hydrophones the P wave of a regional M5 is barely above the noise in 3-20 Hz (0.7-1.7 times it on 28 September 2026); the T phase is the loudest arrival, and lasts a minute or more.",
+   "The T phase's peak can lag its onset by tens of seconds: the M5.3 off Oregon of 7 September 2026 (43.9 N, 128.3 W) began 6-9 s after the prediction at HYSB1 and HYS14 (240-265 km) and peaked 23 s after it (1.31 km/s apparent). The script gives both; a second earthquake's T phase inside the window takes the peak.",
+   "On the seismometers' verticals (CHANNEL \"?HZ\") the T phase is clear too: the M5.6 of 1 August 2026 (390 km north of Axial) peaked 912-1858 times the noise at AXCC1, AXEC2, AXAS1 and AXID1, within 3-7 s of the prediction.",
+   "ComCat's largest earthquake in QUERY is taken: narrow starttime, endtime and REGION to the one asked for, or give EVENT.",
+   "T phases cross the ocean only where the SOFAR channel is unblocked: an earthquake behind a seamount or the continental slope may give a weak or late T phase at a station."
+  ],
+  "sources": [
+   {
+    "title": "Liu and Tan 2025, Automatic Cataloging of Earthquakes in the Northeast Pacific Ocean based on Hydroacoustic T-phases Recorded by Cabled Seafloor Observatories, preprint",
+    "url": "https://doi.org/10.22541/au.174405179.94193080/v1"
+   },
+   {
+    "title": "ObsPy TauP",
+    "url": "https://docs.obspy.org/packages/obspy.taup.html"
+   },
+   {
+    "title": "USGS ComCat earthquake catalog web service",
+    "url": "https://earthquake.usgs.gov/fdsnws/event/1/"
+   },
+   {
+    "title": "EarthScope FDSN web services",
+    "url": "https://service.earthscope.org/"
+   }
+  ],
+  "match": {
+   "task": "\\b(?:t[- ]?phases?|t[- ]?waves?|tertiary waves?|sofar|hydroacoustic\\w*|apparent (?:speed|velocity))\\b",
+   "about": "\\b(?:earthquakes?|quakes?|events?|seism\\w*|hydrophones?|HDH|AX(?:AS|BA|CC|EC|ID)\\d|HYS\\w*|blanco|mendocino|gorda|explorer)\\b"
+  }
+ },
+ {
+  "id": "inflation_rate_change",
+  "title": "Find how Axial's inflation rate has changed and its deflation events, from a BOTPT's daily de-tided depth over months to years",
+  "script": "recipes/inflation_rate_change.py",
+  "instruments": null,
+  "summary": "Reads OOI's daily de-tided seafloor depth (botsflu_daydepth) of one Axial bottom pressure station from ERDDAP (or the difference of two), turns it into uplift, leaves out spike days, finds deflation events (runs of days falling fast that drop at least EVENT_CM, marking those across a gap that may be a redeployment), computes the uplift rate in a moving window, splits the record between events where the rate changed (binary segmentation of straight-line fits), and writes the daily uplift and rate, the events and each piece's rate as CSV with a figure.",
+  "steps": [
+   "Request the daily de-tided depth (botsflu_daydepth, one row a day of the 1,440 a day; ERDDAP's &botsflu_daydepth!=NaN keeps only those rows) with its QARTOD flag, dropping days flagged 4 or 9; with REFERENCE, subtract the other station's day by day.",
+   "Turn depth into uplift in cm from the first day (up positive) and leave out days more than 6 robust standard deviations from the 15-day running median (a step is kept: a running median follows a step).",
+   "Find deflation events: runs of days each falling faster than FALL_CM_PER_DAY (gaps of up to 3 days bridged) that drop EVENT_CM or more in all; mark an event across a gap of more than 2 days, which may be a recovery and redeployment.",
+   "Compute the uplift rate in a moving window of WINDOW_DAYS (a least-squares slope, cm/yr), left out where the window holds an event.",
+   "Between events, split the record where one straight line becomes two (each piece at least MIN_SEGMENT_DAYS, the BIC lower by 10 and the rates differing by RATE_CHANGE cm/yr or more), report each piece's rate, and plot the uplift with the events and pieces over the moving-window rate."
+  ],
+  "change": "DATASET for the station (ERDDAP dataset IDs: ooi-rs03ccal-mj03f-05-botpta301 caldera centre, ooi-rs03ecal-mj03e-06-botpta302 eastern rim, ooi-rs03ashs-mj03b-09-botpta304 ASHES); REFERENCE to subtract another station (the rim) or None; START and END for the span (UTC); WINDOW_DAYS for the moving rate; EVENT_CM and FALL_CM_PER_DAY for what counts as a deflation event; MIN_SEGMENT_DAYS and RATE_CHANGE for how finely the rate is split.",
+  "pitfalls": [
+   "The International District station (ooi-rs03int2-mj03d-06-botpta303) has no daily depth on ERDDAP (a request answers 404), and its ERDDAP data end in July 2023: use botpt_detide's Gold Copy route for it.",
+   "On the recipe's test span (caldera centre, September 2014 to October 2026) the April 2015 eruption is one event: 23 to 30 April 2015, -241.6 cm; the eastern rim dropped -100.0 cm over the same days. The rates between events: 66.8 cm/yr before the eruption, 77.3 cm/yr in the year after, 36.2 (May 2016 to February 2019), 14.6 (to April 2021), 5.7 (to June 2023) and 17.1 cm/yr since July 2023.",
+   "A single station's daily depth keeps the ocean's seasonal and weather pressure changes (several cm): its 90-day rate swings by +-20 cm/yr through a year with no change in the volcano. The difference from the rim (REFERENCE) takes most of that away, but the rim rises too, so the difference is smaller than the centre's own uplift (2016 to 2019: 20.3 cm/yr centre minus rim against 36.2 cm/yr at the centre).",
+   "Small deflations (the 2018 and 2019 ones at ASHES and the centre, a few cm) are below the default EVENT_CM of 10: lower EVENT_CM and FALL_CM_PER_DAY to find them, and expect false events from the ocean's noise below about 3 cm.",
+   "A step across a data gap may be a recovery and redeployment (a new gauge at another depth), not the seafloor: the events table gives across_gap_days, and the deployment dates are in the instrument's asset record.",
+   "Daily depths years apart also hold the gauges' drift and any offsets between deployments (cm to tens of cm), which OSU checks with repeated ROV pressure surveys; a rate over a short piece (under a year) is not reliable."
+  ],
+  "sources": [
+   {
+    "title": "Eruption forecasts at Axial Seamount, Oregon State University",
+    "url": "https://axial.ceoas.oregonstate.edu/axial_blog.html"
+   },
+   {
+    "title": "OOI ERDDAP: Central Caldera bottom pressure and tilt",
+    "url": "https://erddap.dataexplorer.oceanobservatories.org/erddap/tabledap/ooi-rs03ccal-mj03f-05-botpta301.html"
+   },
+   {
+    "title": "OOI ERDDAP: Eastern Caldera bottom pressure and tilt",
+    "url": "https://erddap.dataexplorer.oceanobservatories.org/erddap/tabledap/ooi-rs03ecal-mj03e-06-botpta302.html"
+   },
+   {
+    "title": "OOI ERDDAP: ASHES bottom pressure and tilt",
+    "url": "https://erddap.dataexplorer.oceanobservatories.org/erddap/tabledap/ooi-rs03ashs-mj03b-09-botpta304.html"
+   }
+  ],
+  "match": {
+   "task": "\\b(?:uplift\\w*|inflat\\w*|deflat\\w*|deformation|subsid\\w*|rates?|differential|rate changes?|changes? in (?:the )?(?:uplift |inflation )?rates?|change ?points?|break ?points?|deflation events?|(?:sudden|rapid) (?:subsidence|deflation|drops?)|moving[- ]window|sliding[- ]window|(?:moving|running) (?:rates?|windows?|fits?)|chang(?:ed|es|ing)|events?|detect\\w*|slow(?:ed|ing|s)?(?: down)?|sped up|speed(?:ed|ing|s)? up|accelerat\\w*|decelerat\\w*|piecewise|segments?|plot\\w*|figures?|graphs?)\\b",
+   "about": "\\b(?:axial|botpt\\w*|bottom pressure|pressure|bprs?|MJ03[BDEF]|caldera|seafloor depth|volcano)\\b"
+  }
+ },
+ {
+  "id": "uplift_vs_seismicity",
+  "title": "Compare Axial's uplift with its earthquakes: daily counts, largest magnitude and cumulative seismic moment from the Axial Seamount Earthquake Catalog",
+  "script": "recipes/uplift_vs_seismicity.py",
+  "instruments": null,
+  "summary": "Reads the caldera centre's daily de-tided depth (or the centre minus the rim) from ERDDAP as uplift, reads the whole Axial Seamount Earthquake Catalog (hypo71.dat, every event since 22 January 2015), counts the earthquakes a day with their largest magnitude and summed seismic moment, gives the rank correlation of uplift with daily counts and the mean count in 5-cm bins of uplift, the busiest days, and the uplift relative to a reference day (the day before the 2015 eruption), and writes the daily table as CSV with a three-panel figure.",
+  "steps": [
+   "Request the daily de-tided depth (botsflu_daydepth) of CENTER, and of RIM to subtract, from ERDDAP without days flagged 4 or 9, and turn it into uplift in cm from the span's first day.",
+   "Download the whole catalogue (hypo71.dat, 40 MB, 344,000 lines in November 2026: date, time, latitude and longitude in degrees and minutes west, depth km, Mw, ...) and cut it to the span and MIN_MAGNITUDE.",
+   "Count the earthquakes each day, the largest Mw and the seismic moment (M0 = 10^(1.5 Mw + 9.1) N m, summed, and its running sum).",
+   "Rank-correlate the uplift with the daily counts, average the counts in 5-cm bins of uplift and list the busiest days.",
+   "With REFERENCE_DAY, give the uplift relative to that day's depth (three days either side if it has none), then plot the uplift, the daily counts (log scale) with the largest magnitude, and the cumulative moment."
+  ],
+  "change": "START and END for the span (UTC; the catalogue begins on 22 January 2015); RIM to None for the centre alone; MIN_MAGNITUDE to count only larger events (e.g. 0.5); REFERENCE_DAY for the level to compare with (None to skip); CENTER and RIM for other stations (ERDDAP dataset IDs as in axial_uplift).",
+  "pitfalls": [
+   "On the recipe's test span (22 January to 1 July 2015, centre minus rim) the catalogue holds 105,146 earthquakes; 24 April 2015, the eruption's first day, has 7,686 (largest Mw 3.12), and the counts fell from about 1,000 a day before the eruption to under 20 a day by June. The rank correlation of uplift with daily counts was 0.70, driven by the eruption; over 2018 to 2020 (Mw 0.5 and up) it was 0.07 and over 2024 to 2026 0.08, so a correlation over a quiet span says little.",
+   "The catalogue's counts depend on its network as well as the volcano: the smallest events (Mw below about 0.5) are found only when the network is quiet, and it has fewer events in 2016 and 2017 (1,313 and 2,238) than any later year; use MIN_MAGNITUDE for counts to compare across years.",
+   "The catalogue's PMom and SMom columns are not the moment of Mw: the recipe computes M0 from Mw.",
+   "Depths years apart hold the gauges' drift and offsets between deployments: with the centre alone on 17 October 2026 the seafloor was +23.1 cm from its level on 23 April 2015, which is within those uncertainties, not a precise comparison with the pre-eruption peak (OSU's forecasts use repeated ROV pressure surveys).",
+   "The day of an eruption's start is a partial day: its daily depth mixes before and after (24 April 2015 is -2.6 cm while the next day is -121 cm)."
+  ],
+  "sources": [
+   {
+    "title": "Axial Seamount Earthquake Catalog, W. Wilcock, University of Washington",
+    "url": "http://axial.ocean.washington.edu/"
+   },
+   {
+    "title": "Eruption forecasts at Axial Seamount, Oregon State University",
+    "url": "https://axial.ceoas.oregonstate.edu/axial_blog.html"
+   },
+   {
+    "title": "OOI ERDDAP: Central Caldera bottom pressure and tilt",
+    "url": "https://erddap.dataexplorer.oceanobservatories.org/erddap/tabledap/ooi-rs03ccal-mj03f-05-botpta301.html"
+   }
+  ],
+  "match": {
+   "task": "\\b(?:uplift\\w*|inflat\\w*|deflat\\w*|seismicity|earthquakes? (?:counts?|rates?|numbers?)|(?:count|number|rate)s? of (?:earth)?quakes|(?:earth)?quakes? (?:per|a) day|events? (?:per|a) day|daily (?:earthquake |event )?counts?|seismic (?:moment|rate|activity)|cumulative (?:seismic )?moment|moment release|swarms?|catalog(?:ue)?s?|versus|vs\\.?|against|compar\\w*|correlat\\w*|relat\\w*)\\b",
+   "about": "\\b(?:axial|botpt\\w*|bottom pressure|caldera|MJ03[BDEF]|seafloor depth|volcano)\\b"
+  }
+ },
+ {
+  "id": "gauge_difference",
+  "title": "Difference two or more seafloor pressure gauges (tidal gauges, BOTPTs) to get their relative vertical motion, with steps at redeployments removed",
+  "script": "recipes/gauge_difference.py",
+  "instruments": null,
+  "summary": "Reads the hourly mean pressure of two or more RCA seafloor pressure gauges (PREST tidal gauges, Axial BOTPTs) from ERDDAP a year at a time, turns each into depth (TEOS-10), subtracts each of the others from the first hour by hour so the ocean's shared signal cancels, finds level steps across gaps (a gauge recovered and redeployed) and takes them out, low-passes with the Godin filter, and reports each pair's rate and scatter, writing daily heights, the differences, the rates and the steps as CSV with a figure.",
+  "steps": [
+   "Request each gauge's hourly mean pressure from ERDDAP (orderByMean time/1hour), a year a request: a tidal gauge's sea_water_pressure_at_sea_floor (dbar), a BOTPT's botsflu_meanpres (psi to dbar); subtract one atmosphere and turn it into depth at the gauge's latitude.",
+   "Subtract each other gauge from the first, hour by hour: the tides, weather and seasonal ocean pressure the two share cancel, leaving relative vertical motion, drift and steps.",
+   "Across each gap of STEP_GAP_HOURS or more, compare the difference's median over the 24 hours after with the 24 hours before; a change of STEP_CM or more is a step (a new gauge at another depth), taken out with REMOVE_STEPS; a step with no gap (an eruption) is kept.",
+   "Low-pass the difference with the Godin filter (24, 24 and 25-hour running means) and fit a straight line: the pair's rate (cm/yr) and the scatter about it.",
+   "Plot each gauge's low-passed height and the differences with the steps marked."
+  ],
+  "change": "GAUGES for the gauges (reference designators: RS01SLBS-MJ01A-06-PRESTA101 Slope Base, RS01SUM1-LJ01B-09-PRESTB102 Hydrate Ridge summit, RS03AXBS-MJ03A-06-PRESTA301 Axial Base, RS03CCAL-MJ03F-05-BOTPTA301, RS03ECAL-MJ03E-06-BOTPTA302, RS03ASHS-MJ03B-09-BOTPTA304), the first minus each of the others; START and END for the span (UTC); STEP_GAP_HOURS and STEP_CM for what counts as a step; REMOVE_STEPS to keep them.",
+  "pitfalls": [
+   "A BOTPT's botpres column is empty on ERDDAP before 2025 (0 rows a year 2014-2024): the recipe uses botsflu_meanpres, present every year. The International District BOTPT ends on ERDDAP in July 2023.",
+   "On the recipe's test span (caldera centre BOTPT minus Axial Base tidal gauge, 2022 to 2024) the Axial Base gauge stepped by 20.4 cm across a 23-hour gap on 29-30 August 2022 (its redeployment); with the step out the centre rose 6.6 cm/yr relative to the base, and the difference's scatter about its trend was 2.8 cm against the ocean's tens of cm in each gauge alone.",
+   "Over 2018 to 2020, ASHES rose 15.1 cm/yr relative to Axial Base and 4.6 cm/yr relative to the eastern rim (scatter 0.9 cm); the Axial Base gauge stepped +69.9 cm across a 3-hour gap on 15 February 2020.",
+   "Hydrate Ridge summit minus Slope Base, 2015 to 2019, fell -2.9 cm/yr, fastest in 2015-2016 and flattening: the shape of a quartz gauge's drift, not of the seafloor; and the summit gauge (HYS14) changed from its UDO to its LDO channel on 11 August 2017, a -25.3 cm step in the difference. A rate between two gauges is their relative motion plus both drifts: COSZO's campaign visits (campaign_pressure_benchmarks) measure the drift.",
+   "Gauges hundreds of metres apart in depth or tens of km apart share the ocean's signal less well: Hydrate Ridge summit (780 m) and Slope Base (2,906 m) leave hourly spikes of several cm in the difference from 2018 on; compare gauges close in depth when you can.",
+   "A step shorter than STEP_GAP_HOURS or smaller than STEP_CM is left in, and a real seafloor step across a gap would be taken out: check the steps table against the deployment dates in the instruments' asset records."
+  ],
+  "sources": [
+   {
+    "title": "OOI ERDDAP: Axial Base tidal seafloor pressure, PRESTA301",
+    "url": "https://erddap.dataexplorer.oceanobservatories.org/erddap/tabledap/ooi-rs03axbs-mj03a-06-presta301.html"
+   },
+   {
+    "title": "OOI ERDDAP: Slope Base tidal seafloor pressure, PRESTA101",
+    "url": "https://erddap.dataexplorer.oceanobservatories.org/erddap/tabledap/ooi-rs01slbs-mj01a-06-presta101.html"
+   },
+   {
+    "title": "OOI ERDDAP: Central Caldera bottom pressure and tilt",
+    "url": "https://erddap.dataexplorer.oceanobservatories.org/erddap/tabledap/ooi-rs03ccal-mj03f-05-botpta301.html"
+   },
+   {
+    "title": "Eruption forecasts at Axial Seamount, Oregon State University",
+    "url": "https://axial.ceoas.oregonstate.edu/axial_blog.html"
+   }
+  ],
+  "match": {
+   "task": "\\b(?:differenc\\w*|subtract\\w*|minus|relative (?:vertical )?(?:motion|uplift|height|depth)|vertical (?:motion|movement|deformation)|common[- ]mode|between (?:two|the|both) (?:pressure )?(?:gauges|sensors|stations)|(?:two|both|several|multiple|three) (?:pressure )?(?:gauges|sensors|stations)|gauge pairs?|drift\\w*|redeploy\\w*|steps?|offsets?|long[- ]term|uplift\\w*|subsid\\w*|rates?)\\b",
+   "about": "\\b(?:tidal (?:seafloor )?(?:pressure )?gauges?|prest\\w*|paroscientific|quartz|(?:seafloor |bottom )?pressure (?:gauges?|sensors?|recorders?)|botpt\\w*|axial base|axba1|slope base|hysb1|hydrate ridge|hys14|MJ03A|MJ01A|LJ01B|gauges?|caldera|pressure)\\b"
+  }
+ },
+ {
+  "id": "vent_fluid_temperature",
+  "title": "Plot the International District's high-temperature vent fluid (TRHPH temperature and chloride, D1000 and THSPH thermocouples) and find when the probes were out of the vent",
+  "script": "recipes/vent_fluid_temperature.py",
+  "instruments": null,
+  "summary": "Reads hourly or daily means of a high-temperature vent sensor at Axial's International District from ERDDAP a year at a time (TRHPH vent fluid temperature and chloride, D1000's three thermocouples, or THSPH's thermocouples), drops fill values, reports for each temperature how much of the time it read above IN_VENT_C with its median, 95th percentile and maximum, lists the spans of a day or more the main probe was out of the vent, summarises the vent fluid's chloride against seawater (vapour-rich or brine), compares EVENT_DAYS before and after given dates, and writes the means as CSV with a figure.",
+  "steps": [
+   "Request the instrument's temperatures (and TRHPH's chloride, trhphcc) from ERDDAP as AVERAGE means (orderByMean), a year a request; drop values outside -5 to 500 C (TRHPH's ORP and fill values are -2,500,000).",
+   "For each temperature: the share of the means above IN_VENT_C, and the median, 95th percentile and maximum of those.",
+   "List the main temperature's runs of a day or more below IN_VENT_C after it had been in the vent (a probe pulled or moved on a dive, the vent dying or the sensor failing).",
+   "TRHPH: turn trhphcc (umol/kg) into mmol/kg, keep 10-1,000 mmol/kg while the probe is in the vent, and compare with seawater's 545 mmol/kg (below: vapour-rich fluid from phase separation; above: brine).",
+   "For each date in EVENTS within the span, the main temperature's mean and spread over EVENT_DAYS before and after; plot the temperatures (and chloride) with the events."
+  ],
+  "change": "INSTRUMENT for the sensor (RS03INT1-MJ03C-10-TRHPHA301 from Sep 2014, RS03INT1-MJ03C-09-TRHPHA302 from Sep 2023, RS03INT1-MJ03C-07-D1000A301 from Jun 2016, RS03INT1-MJ03C-09-THSPHA301 Sep 2014 to Jul 2015); START and END for the span (UTC); AVERAGE for the means (1h, 1day); IN_VENT_C for the in-vent threshold; EVENTS and EVENT_DAYS for dates to compare around.",
+  "pitfalls": [
+   "On the recipe's test span (TRHPHA301, daily, September 2014 to October 2026) the probe read above 50 C 84.7% of the days (median 301.0 C, 95th percentile 343.6 C); it was out of the vent from 7 February to 9 July 2015 (so it missed the April 2015 eruption: 2.2 C before and after), from 2 October 2021 to 12 August 2022 (median 9.8 C) and from 1 April to 10 August 2025 (30.5 C). A daily maximum of 455.9 C stands alone and is likely a bad value.",
+   "OOI computes TRHPH chloride only when the probe is hot enough, so most hours have none (1,584 of 4,030 days in 2014-2026, none in 2024 for TRHPHA302); where it exists the median was 83 mmol/kg, vapour-rich like the International District's vents since 2014, rising towards 150-600 mmol/kg in 2025-2026.",
+   "THSPH's chemistry is not usable from the public routes: in its ERDDAP data and all nine Gold Copy files (September 2014 to July 2015) H2 and H2S are 0.0 and pH is empty; only its thermocouples are kept here. Its high-temperature thermocouple fell from about 305 C to 15 C on 29 December 2014.",
+   "D1000 thermocouple 03 never read above 21 C (it sits outside the flow); 01 and 02 reach 150-170 C and were mostly below 50 C after July 2019 (in the vent 18.5% of days, 2016-2026).",
+   "TRHPH's trhphte_ref is the reference thermistor, not the fluid: it read 120-490 C in late 2020 and early 2021 while the probe was failing or moved; its ORP (trhpheh) is the fill value -2,500,000 on ERDDAP after 2015.",
+   "ERDDAP's rows are one a minute: for every sample (TRHPH every few seconds) use the Gold Copy route in the instrument's download recipe."
+  ],
+  "sources": [
+   {
+    "title": "OOI ERDDAP: International District TRHPH, TRHPHA301",
+    "url": "https://erddap.dataexplorer.oceanobservatories.org/erddap/tabledap/ooi-rs03int1-mj03c-10-trhpha301.html"
+   },
+   {
+    "title": "OOI ERDDAP: International District D1000, D1000A301",
+    "url": "https://erddap.dataexplorer.oceanobservatories.org/erddap/tabledap/ooi-rs03int1-mj03c-07-d1000a301.html"
+   },
+   {
+    "title": "OOI ERDDAP: International District THSPH, THSPHA301",
+    "url": "https://erddap.dataexplorer.oceanobservatories.org/erddap/tabledap/ooi-rs03int1-mj03c-09-thspha301.html"
+   },
+   {
+    "title": "OOI Instrument Class: TRHPH, Temperature, Resistivity, Hydrogen probe",
+    "url": "https://oceanobservatories.org/instrument-class/trhph/"
+   }
+  ],
+  "match": {
+   "task": "\\b(?:(?:vent |fluid |vent fluid |thermocouple |high[- ])temperatures?|temperatures? (?:and|of|at|from|in|records?|series|history|changes?)|chlorid\\w*|chlorinity|resistivity|phase separation|vapou?r\\w*|brine|hot\\w*|out of (?:the )?vents?|in (?:the )?vents?|left (?:the )?vents?|hourly|daily|averag\\w*|before and after|plot\\w*|figures?|graphs?)\\b",
+   "about": "\\b(?:trhph\\w*|d1000\\w*|thsph\\w*|thermocouples?|high[- ]temperature (?:vents?|fluids?|probes?)|black smokers?|smokers?|el gordo|escargot|international district(?: vents?)?|MJ03C|INT1|vent fluids?|chlorid\\w*|chlorinity)\\b"
+  }
+ },
+ {
+  "id": "campaign_pressure_benchmarks",
+  "title": "Use COSZO's campaign pressure benchmarks (ROV visits with a self-calibrating pressure recorder) against the RCA's tidal gauges: benchmark height changes and gauge drift",
+  "script": "recipes/campaign_pressure_benchmarks.py",
+  "instruments": null,
+  "summary": "For each visit (2 to 6 hours, 2014 to 2017) to the chosen COSZO benchmarks off Oregon, downloads the Absolute Self-Calibrating Pressure Recorder's two calibrated gauges from the UC San Diego Library, subtracts the nearest RCA tidal gauge's one-minute pressure from ERDDAP (and the other gauge as a check), leaves out valve-switch outliers, and reports each visit's mean difference, scatter and trend; across visits it gives each benchmark's height change and rate relative to each gauge (the benchmark's motion plus the gauge's drift), writing a table and a figure.",
+  "steps": [
+   "For each visit of BENCHMARKS within START to END, download its CSV (MATLAB datenumber times, two Paroscientific gauges in kPa) and trim TRIM_MINUTES at each end.",
+   "Request the tidal gauge's one-minute pressure on ERDDAP over the visit (the nearest of Slope Base and Hydrate Ridge summit, or REFERENCE) and the other gauge's as a check, interpolate them to the recorder's times and subtract: the tide and the ocean's weather cancel.",
+   "Leave out samples more than 6 robust standard deviations from the 5-minute running median (the recorder switching its valve to calibrate), then take each visit's mean, scatter and trend.",
+   "Across visits, each benchmark's mean difference relative to its first visit, as height (about 0.99 m a dbar), against each gauge, and a straight-line rate where visits span more than half a year.",
+   "Plot each visit's difference about its mean (flat if the tide cancels) and the benchmarks' height changes."
+  ],
+  "change": "BENCHMARKS for the benchmarks (O1, O2, O2B, O3, O4, O5, O6); REFERENCE to force a gauge (RS01SLBS-MJ01A-06-PRESTA101 or RS01SUM1-LJ01B-09-PRESTB102) or None for the nearest; START and END for the visits within (UTC); TRIM_MINUTES for the ends of each visit left out.",
+  "pitfalls": [
+   "On the recipe's test (O1 and O2, 2014 to 2017) both benchmarks gave -6.4 cm/yr relative to the Slope Base gauge and +11.3 and +11.2 cm/yr relative to the Hydrate Ridge summit gauge: two benchmarks 11 km apart agreeing, and the two gauges disagreeing by 17 cm/yr, is the gauges' drift and steps, not the seafloor.",
+   "The Hydrate Ridge summit gauge (HYS14) changed from its UDO to its LDO channel on 11 August 2017, between the 2016 and 2017 visits: relative to it O3, O5 and O6 changed +27.3, +23.3 and +22.5 cm, mostly that step. O4's 2017 visit is -22.3 cm relative to it and -53.0 cm relative to Slope Base, unlike every other benchmark: check that visit before reading it as motion.",
+   "The 2014 visits scatter most (1.2-1.9 cm about their means, against 0.2-0.5 cm in 2016-2017); a 5-hour visit (O1, 3-4 October 2014) shows hourly steps of a few cm where the recorder calibrates.",
+   "Benchmarks far from the gauges share the tide less well: O5 and O6 (48 and 64 km from the summit gauge, on the shelf side) scatter 3-8 cm in a visit against 0.2-0.5 cm at O1-O3.",
+   "The recorder's two gauges agree within 0.2 cm in every visit; the tidal gauges' ERDDAP pressure is one row a minute, interpolated to the recorder's times.",
+   "The benchmarks were occupied only from 2014 to 2017 (O3 to O6 only in 2016 and 2017): a span with no visit stops with the list of visits."
+  ],
+  "sources": [
+   {
+    "title": "Cook et al. 2023, absolute seafloor pressure measurements, UC San Diego Library",
+    "url": "https://doi.org/10.6075/J0F18ZXJ"
+   },
+   {
+    "title": "UC San Diego Library: the benchmark visits' files",
+    "url": "https://library.ucsd.edu/dc/object/bb6529640g"
+   },
+   {
+    "title": "OOI ERDDAP: Slope Base tidal seafloor pressure, PRESTA101",
+    "url": "https://erddap.dataexplorer.oceanobservatories.org/erddap/tabledap/ooi-rs01slbs-mj01a-06-presta101.html"
+   },
+   {
+    "title": "OOI ERDDAP: Hydrate Ridge summit tidal seafloor pressure, PRESTB102",
+    "url": "https://erddap.dataexplorer.oceanobservatories.org/erddap/tabledap/ooi-rs01sum1-lj01b-09-prestb102.html"
+   }
+  ],
+  "match": {
+   "task": "\\b(?:campaign\\w*|(?:benchmarks?'|benchmark) (?:heights?|depths?|motion|changes?)|visits?|rov[- ]?(?:based )?(?:pressure )?(?:measurements?|surveys?)|repeat\\w* (?:pressure )?(?:measurements?|surveys?)|drift\\w*|vertical (?:motion|deformation)|height changes?|de-?tid\\w*|relative|against|versus|vs\\.?)\\b",
+   "about": "\\b(?:bpr-?o[1-6]b?|o[1-6]b?|benchmarks?|cook et al\\w*|campaign (?:pressure|surveys?|visits?|measurements?))\\b"
+  }
+ },
+ {
+  "id": "camds_frames",
+  "title": "Make a contact sheet of an OOI digital still camera's images (CAMDS) over a span, with each image's time and brightness",
+  "script": "recipes/camds_frames.py",
+  "instruments": null,
+  "summary": "Lists a digital still camera's JPEGs in the OOI raw-data archive for the span (a burst of three every 30 minutes), keeps one image a burst and a number of those spread evenly over the span, downloads each once, shrinks it, measures its mean brightness, and draws the chosen images in a grid with their times; writes the sheet and a CSV of every image in the span with the chosen ones' brightness.",
+  "steps": [
+   "List the camera's day folders (and their addendum/ sub-folders) on the raw-data archive for each day of the span, and keep the JPEGs whose name's time (YYYYMMDDTHHMMSS) falls in the span.",
+   "Group the images into bursts (taken less than a minute apart: three a few seconds apart, every 30 minutes) and take one image a burst (SHOT).",
+   "Spread FRAMES of those evenly over the span, download each once (8-20 MB, 5344 x 4008 pixels) and shrink it to THUMB pixels across.",
+   "Measure each chosen image's mean brightness (0-255): lights off, a fouled lens or a camera knocked away shows as a jump.",
+   "Draw the chosen images in a grid in time order, each titled with its time, and write the sheet (PNG) and the list of images (CSV)."
+  ],
+  "change": "CAMERA for the camera (its reference designator; the script lists the six); START and END for the span (UTC; END not included); FRAMES for how many images the sheet shows; SHOT for which image of each burst; KEEP_ORIGINALS = True to also save the chosen JPEGs at full size.",
+  "pitfalls": [
+   "Each image is 8-20 MB (October 2026): a sheet of every image of a day is 144 downloads, about 2-3 GB; FRAMES keeps it to a few.",
+   "The three images of a burst are nearly the same (their mean brightness differs by under 2%), not three exposures.",
+   "The archive keeps a folder a day; files can be in the day folder or its addendum/ sub-folder, and the script lists both.",
+   "A camera can stop or be away for months between deployments: a span with no images ends the script with a message; list the camera's folder at https://rawdata.oceanobservatories.org/files/<site>/<node>/<sensor>/ to see which days have images.",
+   "The shallow profilers' 200 m platform cameras look into open water: on 12 August 2026 the Axial Base one showed dark blue water with its laser lines and drifting particles (mean brightness 26 of 255), not a seafloor."
+  ],
+  "sources": [
+   {
+    "title": "OOI raw data archive",
+    "url": "https://rawdata.oceanobservatories.org/files/"
+   },
+   {
+    "title": "OOI Digital Still Camera, CAMDS",
+    "url": "https://oceanobservatories.org/instrument-class/camds/"
+   }
+  ],
+  "match": {
+   "task": "\\b(?:contact sheets?|thumbnails?|time-?lapse|montages?|grids? of (?:images|photos|pictures|frames)|(?:still )?(?:images?|photos?|photographs?|pictures?|snapshots?|frames?|jpe?gs?)|brightness|plot\\w*|figures?|graphs?)\\b",
+   "about": "\\b(?:(?:digital )?still cameras?|cameras?|camds\\w*|CAMDS[ABC]\\d+|photos?|images?|pictures?)\\b"
+  }
+ },
+ {
+  "id": "camhd_frame_grab",
+  "title": "Grab frames from the ASHES HD video camera (CAMHD) at chosen times into a video, without downloading the whole video",
+  "script": "recipes/camhd_frame_grab.py",
+  "instruments": null,
+  "summary": "Finds the HD camera's video that starts at or before the asked time in the OOI raw-data archive, opens its H.264 .mp4 over HTTP with PyAV (FFmpeg), which reads only the byte ranges it needs, seeks to each offset and decodes the first frame at or after it, and writes the frames as JPEGs, a grid of them with their times, and a CSV of each frame's time in the video and in UTC.",
+  "steps": [
+   "List the camera's folders for the asked day and the day before on the raw-data archive and keep the .mp4 videos (the .mov beside each is the 14 GB ProRes master).",
+   "Take the latest video that starts at or before WHEN.",
+   "Open the .mp4 over HTTP with PyAV: the archive serves byte ranges, so FFmpeg reads the index and the frames it needs, not the 0.9-3.6 GB file.",
+   "For each offset, seek to the keyframe before it and decode to the first frame at or after it.",
+   "Save each frame as a JPEG, draw them in a grid titled with their time in the video and in UTC, and write a CSV of the frames."
+  ],
+  "change": "WHEN for the time asked (UTC: the video starting at or before it is used); OFFSETS for the seconds into the video to grab (a 15-minute tour is about 893 s long); SAVE_FRAMES = False to keep only the grid.",
+  "pitfalls": [
+   "Never download the .mov (about 14 GB) or the whole .mp4 for a few frames: open the .mp4's URL with PyAV and seek; eight frames from a 905 MB video took 12 s and 34 MB of transfer (October 2026).",
+   "PyAV (pip install av) bundles FFmpeg in its wheel; no system FFmpeg is needed.",
+   "The schedule changes: eight videos a day every three hours at :15 (2016, 2019, January and October 2026), or one every 15 minutes (2022, 2024, 2025, August-September 2026), so the video nearest the asked time can start up to three hours before it.",
+   "Names before 2017 end in Z (CAMHDA301-20160701T000000Z.mp4).",
+   "The camera follows a programmed tour of Mushroom vent, zooming in and panning; a frame at a given offset shows about the same scene in each video, and some offsets look into open water (+120 s on 27 October 2026)."
+  ],
+  "sources": [
+   {
+    "title": "OOI raw data archive: CAMHDA301",
+    "url": "https://rawdata.oceanobservatories.org/files/RS03ASHS/PN03B/CAMHDA301/"
+   },
+   {
+    "title": "PyAV documentation",
+    "url": "https://pyav.basswood-io.com/docs/stable/"
+   },
+   {
+    "title": "OOI HD Video Camera, CAMHD",
+    "url": "https://oceanobservatories.org/instrument-class/camhd/"
+   }
+  ],
+  "match": {
+   "task": "\\b(?:frames?|frame grabs?|stills?|screenshots?|snapshots?|images?|pictures?|photos?|thumbnails?|extract\\w*|grab\\w*|seek\\w*|plot\\w*|figures?)\\b",
+   "about": "\\b(?:camhd\\w*|CAMHDA301|hd (?:video )?cameras?|high[- ]definition cameras?|videos?|mushroom vent|\\.mov|\\.mp4)\\b"
+  }
+ },
+ {
+  "id": "covis_diffuse",
+  "title": "Map diffuse hydrothermal flow at ASHES from COVIS's processed diffuse-mode grids, with its hour-by-hour change",
+  "script": "recipes/covis_diffuse.py",
+  "instruments": null,
+  "summary": "Lists COVIS's processed diffuse-flow products (one MATLAB file an hour, July 2020 to 16 September 2023) for the span on the RCA's PI web server, reads each file's chosen grid (decorrelation by default, a 60 x 60 m grid at 0.5 m around the sonar), averages the maps, and computes for each hour the mean over the cells the sonar saw and the area above a decorrelation threshold; plots the mean map and the series and writes them as CSV.",
+  "steps": [
+   "List the day folders of http://piweb.ooirsn.uw.edu/covis/processed/latest/YYYY/MM/DD/ and keep the runs (COVIS-YYYYMMDDTHHMMSS-diffuse1/) in the span, one every STEP_HOURS.",
+   "Download each run's .mat (about 325 kB) and read it with scipy.io.loadmat; a run whose processing failed has no .mat and is skipped.",
+   "Take the GRID among the file's seven (decorrelation intensity, decorrelation, intensity, Chi_var, SI, Sig_phi2, Kp) and keep the cells the sonar saw (interpolation weight w > 0).",
+   "For each run, the mean of GRID over those cells and the area of cells above THRESHOLD; average the maps.",
+   "Plot the mean map with the sonar at the origin and the hour-by-hour series, and write the series and the map as CSV."
+  ],
+  "change": "START and END for the span (UTC; July 2020 to 16 September 2023); STEP_HOURS to thin a long span (a month is 720 maps); GRID for which grid; THRESHOLD for the decorrelation counted as diffuse flow.",
+  "pitfalls": [
+   "Only the diffuse-flow mode is processed (post-processing v3.2, July 2020 to 16 September 2023); COVIS's plume imaging and Doppler runs are only raw (data/BROWSE, tar.gz of Reson files, about 56 MB each).",
+   "Some runs failed processing and have only metadata.json and output.txt (3 of 72 on 13-15 September 2023); the script skips them and says which.",
+   "The grid's coordinates are metres from COVIS (x and y, -30 to 30 m at 0.5 m); a cell the sonar did not see is 0 in v, so the mean is taken where the weight w > 0, not over the whole grid.",
+   "Decorrelation is unitless (0-0.84 on 16 September 2023): high where turbulent warm water seeping through the seafloor blurs the echo from ping to ping; on 13-15 September 2023 the mean over the seen cells swung between 0.07 and 0.16 within hours.",
+   "The products are on the RCA's PI web server (piweb.ooirsn.uw.edu), not on OOI's ERDDAP or the Gold Copy; its description of the grids is COVIS_data_structure_description_diffuse_rev1.pdf in the processed/ folder."
+  ],
+  "sources": [
+   {
+    "title": "COVIS processed products, PI web server",
+    "url": "http://piweb.ooirsn.uw.edu/covis/processed/"
+   },
+   {
+    "title": "COVIS gridded diffuse-mode data description",
+    "url": "http://piweb.ooirsn.uw.edu/covis/processed/COVIS_data_structure_description_diffuse_rev1.pdf"
+   },
+   {
+    "title": "COVIS data description, README",
+    "url": "http://piweb.ooirsn.uw.edu/covis/data/BROWSE/AAA-README.txt"
+   }
+  ],
+  "match": {
+   "task": "\\b(?:maps?|mapping|diffuse[- ]flow|diffuse discharge|decorrelation|seep\\w*|time ?series|hourly|change\\w*|plot\\w*|figures?|graphs?|read\\w*|load\\w*)\\b",
+   "about": "\\b(?:covis\\w*|vent imaging sonar|imaging sonar|COVISA301)\\b"
+  }
+ },
+ {
+  "id": "zplsc_echogram",
+  "title": "Make an echogram from an OOI bio-acoustic sonar (ZPLSC) and compare backscatter by depth between day and night (diel vertical migration)",
+  "script": "recipes/zplsc_echogram.py",
+  "instruments": null,
+  "summary": "Downloads the bio-acoustic sonar's .raw files covering the span from the OOI raw-data archive one at a time, calibrates each to volume backscattering strength Sv with echopype (EK80, CW, power), averages the chosen frequency onto a mean volume backscatter (MVBS) grid of 5 minutes by 1 m and deletes the file; turns range into depth (the sonars look up), follows the mean Sv of depth bands through time with the nights shaded (from the sun's elevation), and draws the day's and the night's median Sv profiles; writes the echogram figure, the MVBS grid (NetCDF) and the bands (CSV).",
+  "steps": [
+   "List the sonar's day folders (and the day before: a file runs for hours) on the raw-data archive and keep the files from the one covering START to the last starting before END.",
+   "For each file: download it (about 0.5 GB), open it with echopype (sonar_model EK80), compute Sv (waveform CW, encode power), keep the channel nearest FREQ_KHZ and average it onto the MVBS grid (TIME_BIN by RANGE_BIN); then delete the file, so only one is on disk at a time.",
+   "Join the files' grids, turn range into depth (transducer depth minus range: 80 m on the shelf, 200 m on the offshore platform), and mask the first 3 m (ringing) and everything above the surface.",
+   "Average Sv (in linear units) over each depth band in each time bin (BANDS, or three equal bands from TOP_M to 5 m above the sonar); mark each bin day or night from the sun's elevation at the sonar (night: below -6 degrees), and take the day's and the night's median profile.",
+   "Plot the echogram, the bands through time with the nights shaded and the two profiles; write the MVBS grid as NetCDF and the bands as CSV."
+  ],
+  "change": "SONAR for the sonar (Oregon Shelf benthic package or Oregon Offshore 200 m platform); START and END for the span (UTC; END not included); FREQ_KHZ for 38, 120 or 200 kHz; TIME_BIN and RANGE_BIN for the grid; BANDS for the depth bands followed (default three equal ones) and TOP_M for how much below the surface is left out.",
+  "pitfalls": [
+   "The files are large: about 0.5 GB each, three a day on the shelf and seven a day on the offshore platform (October 2026), so the script downloads and processes one at a time and deletes it; a day on the shelf took about 5 minutes in the sandbox (4 files of 524 MB).",
+   "Never load a whole file's Sv: a file is 28,828 pings by 4,789 samples by 3 channels (a 3 GB array per variable); average to MVBS first.",
+   "The sonars are Kongsberg EK80 (38 kHz split-beam, 120 and 200 kHz single-beam): echopype needs sonar_model='EK80', and compute_Sv needs waveform_mode='CW', encode_mode='power'.",
+   "They look up: depth is the transducer's depth minus the range, the strong band at the top of the echogram is the sea surface, and the first metres of range are the transducer's ringing (+3 dB on the shelf).",
+   "The calibration is echopype's from the files' own settings (no calibration file is applied); compare levels between days and frequencies, not with other sonars, unless a calibration is added.",
+   "A single automatic layer depth was not reliable on these sonars: the background rises steadily toward the surface (range-dependent gain), so the strongest cells are always near the top, and interference stripes (the shelf, 20 October 2026) and levels that differ by frequency (at 38 kHz the whole shelf column was above -70 dB on 10 September 2026) move a weighted depth to mid-column. Compare depth bands and day and night profiles instead, and read the echogram.",
+   "What the bands showed: on the shelf at 120 kHz (20 October 2026) the band near the seabed (53-75 m) averaged -65.3 dB at night and -75.1 dB by day, the upper bands about 1-2 dB apart; at the offshore platform (15 October 2026) the 133-195 m band rose from about -77 dB to -70 to -65 dB between 14 and 20 UTC as a layer descended from about 110 m to 150-190 m after sunrise, while the upper bands barely changed. The printed day and night means average the 5-minute bins' dB."
+  ],
+  "sources": [
+   {
+    "title": "echopype documentation",
+    "url": "https://echopype.readthedocs.io/"
+   },
+   {
+    "title": "echopype 0.11.1 on PyPI",
+    "url": "https://pypi.org/project/echopype/0.11.1/"
+   },
+   {
+    "title": "OOI Bio-acoustic Sonar, ZPLSC",
+    "url": "https://oceanobservatories.org/instrument-class/zplsc/"
+   },
+   {
+    "title": "OOI raw data archive",
+    "url": "https://rawdata.oceanobservatories.org/files/"
+   }
+  ],
+  "match": {
+   "task": "\\b(?:echograms?|echo ?grams?|backscatter\\w*|sv|mvbs|volume backscatter\\w*|scattering layers?|depth bands?|day and night profiles?|deep scattering layers?|depth bands?|day and night profiles?|(?:diel )?vertical migrations?|dvm|zooplankton|fish|krill|biomass|day and night|night and day|plot\\w*|figures?|graphs?)\\b",
+   "about": "\\b(?:zplsc\\w*|ZPLSC[ABC]\\d+|bio-?acoustic\\w*|echo ?sounders?|ek80|ek60|zooplankton sonar|fish finder|sonars?)\\b"
+  }
+ },
+ {
+  "id": "hpies_travel_time",
+  "title": "Get an HPIES inverted echo sounder's acoustic travel time and bottom pressure, de-tided and low-passed",
+  "script": "recipes/hpies_travel_time.py",
+  "instruments": null,
+  "summary": "Reads an HPIES's four round-trip acoustic travel times and its seafloor pressure (every 10 minutes) from OOI's ERDDAP a month at a time, takes the median of the four pings and drops travel times and pressures far from their 2-hour median, averages hourly, fits and removes the tides with UTide, applies a Godin 40-hour low-pass, and plots and writes the hourly series.",
+  "steps": [
+   "Request iesratt_01 to iesratt_04 (s) and iespres (dbar) from the HPIES's ERDDAP dataset (ooi-<refdes, lower case>) a month at a time; a month with no rows is skipped.",
+   "Take the median of the four travel times in each row and drop it when it is SPIKE_MS or more from its 2-hour running median; drop pressures 5 dbar or more from theirs.",
+   "Average hourly; fit the tides to each series with UTide (a series with under 15 days of data is left out) and subtract them.",
+   "Low-pass the de-tided series (running means of 24, 24 and 25 hours: Godin), with gaps of up to 6 hours bridged, for what changes over days.",
+   "Plot the travel time with and without the tide, its low-passed anomaly and the low-passed bottom pressure anomaly, and write the hourly table as CSV."
+  ],
+  "change": "HPIES for the instrument (Oregon Slope Base or Axial Base); START and END for the span (UTC; two months or more for the tide fit); SPIKE_MS for the spike threshold.",
+  "pitfalls": [
+   "Axial Base's HPIES on ERDDAP ends on 2025-05-13 and has long gaps (November 2022 to March 2024; under 200 rows a month from June to November 2024); Oregon Slope Base runs to now but has no rows from August 2025 to July 2026 (counted from 2019, November 2026).",
+   "The pressure (iespres) is missing for long spells (counted from 2019): Slope Base has it only from August 2024 to July 2025 (NaN since its August 2026 restart), Axial Base only from February to July 2020 and from April 2024, there flagged 4 (fail) by QARTOD although the values look normal (2,658-2,660 dbar); the script leaves out a series with under 15 days of data.",
+   "The four pings of a row differ: at Slope Base in January 2025 by 5.5 ms (median), and 10% of rows were 5 ms or more from their 2-hour median (up to 60 ms): a ping that misses the surface. Take the median and drop spikes.",
+   "Up to a sixth of the rows are spikes (17% at Axial Base, March to May 2021; 12% at Slope Base, August to October 2024, with SPIKE_MS 3).",
+   "The travel time's tides are about 1 ms (M2 0.99 ms at Slope Base, January to March 2025) and the bottom pressure's about 0.8 dbar (M2); fit at least a month, better two or more.",
+   "A falling travel time means faster sound: a warmer water column (a deeper thermocline) or a lower sea surface. Turning it into thermocline depth or dynamic height needs a regional lookup table (a GEM) from hydrography, which this script does not apply.",
+   "The horizontal electric field (Gold Copy stream streamed-horizontal_electric_field) is raw counts; its conversion to barotropic velocity is not in the OOI data and is not done here."
+  ],
+  "sources": [
+   {
+    "title": "OOI ERDDAP",
+    "url": "https://erddap.dataexplorer.oceanobservatories.org/erddap/index.html"
+   },
+   {
+    "title": "OOI HPIES",
+    "url": "https://oceanobservatories.org/instrument-class/hpies/"
+   },
+   {
+    "title": "UTide, Python",
+    "url": "https://github.com/wesleybowman/UTide"
+   }
+  ],
+  "match": {
+   "task": "\\b(?:travel[- ]times?|round[- ]trip|tau|thermocline\\w*|dynamic height|echo[- ]sound\\w*|tides?|tidal|detid\\w*|de-tid\\w*|low-?pass\\w*|godin|anomal\\w*|hourly|plot\\w*|figures?|graphs?|time ?series)\\b",
+   "about": "\\b(?:hpies\\w*|HPIESA\\d+|inverted echo sounders?|ies|horizontal electric field)\\b"
+  }
  }
 ]

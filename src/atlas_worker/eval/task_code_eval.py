@@ -1,10 +1,12 @@
-"""Can Ask Atlas write working code for the analysis tasks (src/task_recipes)? One live question per task (17), in a
-person's words, with a station, place or time different from the recipe's own example, asked of the deployed Worker
+"""Can Ask Atlas write working code for the analysis tasks (src/task_recipes)? Live questions in a person's words, with a
+station, place or time different from the recipe's own example: one for each of the first 17 tasks (CASES), and two or
+three on different sensors or sites for each of the 32 added on 18 Nov (task_questions.json), asked of the deployed Worker
 (Gemma). The script in the answer runs unchanged in the recipe sandbox (src/data_recipes/test_recipes.py: no host
 folder, capped memory, CPU and work folder) and passes when it exits cleanly having written a file (a figure or data)
 that is not empty, and its settings carry what the question set (the station, the dates): a script that runs for
 another station, the example's dates or another task does not pass. The DAS task is left out: its files are 1-2 GB, over the sandbox's cap.
-Usage: python3 task_code_eval.py [--model ooi-gemma-4-26b] [--jobs 3] [--out results.json] [task ids...]"""
+--split blind asks task_questions.json's blind questions instead (other sensors and windows, asked once at the end).
+Usage: python3 task_code_eval.py [--split train|blind] [--model ooi-gemma-4-26b] [--jobs 3] [--out results.json] [task ids...]"""
 import argparse, json, re, sys, time, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -71,9 +73,12 @@ def main():
     ap.add_argument("--model", default="ooi-gemma-4-26b")
     ap.add_argument("--jobs", type=int, default=3)
     ap.add_argument("--out", type=Path)
+    ap.add_argument("--split", choices=["train", "blind"], default="train")
     ap.add_argument("tasks", nargs="*")
     args = ap.parse_args()
-    cases = [c for c in CASES if not args.tasks or c[0] in args.tasks]
+    added = json.loads((Path(__file__).with_name("task_questions.json")).read_text())
+    asked = (CASES + [tuple(c) for c in added["train"]]) if args.split == "train" else [tuple(c) for c in added["blind"]]
+    cases = [c for c in asked if not args.tasks or c[0] in args.tasks]
     img = test_recipes.image()
     with ThreadPoolExecutor(args.jobs) as pool:
         rows = list(pool.map(lambda c: grade(c, ask(c[1], args.model), img), cases))
