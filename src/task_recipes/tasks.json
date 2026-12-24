@@ -998,7 +998,7 @@
    "Report how much ±50 µmol/kg of alkalinity and ±0.02 of pH move Ω aragonite.",
    "Plot pH, Ω (with Ω = 1) and DIC with the pCO2 from pH; write the hours as CSV."
   ],
-  "change": "PH_DATASET for the pH sensor (its download recipe gives the ERDDAP ID); CTD_DATASET for the CTD on the same platform when the pH dataset has no temperature (the older PHSEND and PHSENA; a PHSENH carries it: None); START and END (UTC); TA_PER_SALINITY; PH_RANGE.",
+  "change": "PH_DATASET for the pH sensor (its download recipe gives the ERDDAP ID); CTD_DATASET None: the script finds the CTD on the pH sensor's platform on ERDDAP when the pH dataset has no temperature (the older PHSEND and PHSENA; a PHSENH carries it); set it only to use another CTD; START and END (UTC); TA_PER_SALINITY; PH_RANGE.",
   "pitfalls": [
    "With pH measured, the alkalinity barely matters: ±50 µmol/kg moves Ω aragonite by ±0.018 at 200 m off Oregon and ±0.012 at 580 m; the pH's own accuracy (±0.02) moves it by ±0.023-0.035.",
    "Do not use the pH-pCO2 pair for the carbonate system: at the Oregon Offshore seafloor (580 m, 2024) the pair implies an alkalinity of ~2800-3070 µmol/kg, impossible in seawater, because the pCO2 sensor read ~25% above what the pH implies (see the ph_pco2_crosscheck task).",
@@ -1086,7 +1086,7 @@
    "Report the median pH difference (measured − from pCO2) and pCO2 ratio, their 10th-90th percentiles and monthly medians; within ±0.02 the sensors agree.",
    "Plot the measured and computed pCO2, the pH difference with the ±0.02 band, and measured against computed pCO2; write the hours as CSV."
   ],
-  "change": "PH_DATASET, PCO2_DATASET and CTD_DATASET for the platform (the download recipes give the ERDDAP IDs; a PHSENH carries the CTD: CTD_DATASET None); START and END (UTC); TA_PER_SALINITY; PH_RANGE; PCO2_RANGE.",
+  "change": "PH_DATASET and PCO2_DATASET for the platform (the download recipes give the ERDDAP IDs); CTD_DATASET None, as the script finds the platform's CTD when the pH dataset lacks temperature; START and END (UTC); TA_PER_SALINITY; PH_RANGE; PCO2_RANGE.",
   "pitfalls": [
    "Platforms with both sensors: the Oregon Offshore 200 m platform (CE04OSPS-PC01B: PHSENA106 to October 2025, PHSENH109 from August 2025; PCO2WA105), the Oregon Offshore seafloor (CE04OSBP-LJ01C: PHSEND107, PCO2WB104, CTDBPO108) and the Oregon Shelf seafloor (CE02SHBP-LJ01D, whose pH sensors were unusable from 2023 on). Profilers carry both but sample them at different depths and times.",
    "At 200 m off Oregon PHSENH109 and PCO2WA105 agree (pH difference −0.008, September 2025 to June 2026), with steps of ~0.015 in late January and mid-April 2026; PHSENA106 against the same platform's pCO2 in January-June 2024 disagreed by +0.08 (pCO2 22% high).",

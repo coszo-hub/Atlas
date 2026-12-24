@@ -7,9 +7,10 @@ import numpy as np
 import pandas as pd
 import PyCO2SYS as pyco2
 import requests
+from urllib.parse import quote
 
 PH_DATASET = "ooi-ce04osps-pc01b-4c-phsenh109"      # a fixed OOI pH sensor (PHSEN) on ERDDAP: its download recipe gives the ID
-CTD_DATASET = None                                  # the CTD on the same platform, when the pH dataset lacks temperature (e.g. "ooi-rs01sbps-pc01a-4a-ctdpfa103")
+CTD_DATASET = None                                  # the CTD on the same platform; None finds it on ERDDAP when the pH dataset lacks temperature
 START, END = "2025-10-01T00:00:00Z", "2026-04-01T00:00:00Z"   # the span, UTC
 TA_PER_SALINITY = 65.7                              # µmol/kg of alkalinity per unit of salinity (2300 at salinity 35), for the second carbonate parameter
 PH_RANGE = (7.2, 8.4)                               # pH outside this is a failed measurement, not seawater
@@ -41,7 +42,26 @@ def hourly(dataset, names, flagged):
     return pd.read_csv(io.StringIO(r.text), skiprows=[1], parse_dates=["time"], index_col="time")
 
 
+def platform_ctd(dataset):
+    """The CTD on the pH sensor's platform (the same site and node: ooi-ce04osbp-lj01c), from ERDDAP's list of datasets;
+    when that CTD's data end before START, another dataset there that carries its values (the oxygen optode's does:
+    the Slope Base 200 m platform's CTD ends on ERDDAP in July 2023, its optode's runs on)."""
+    prefix = "-".join(dataset.split("-")[:3])
+    r = requests.get(f"{SERVER}/tabledap/allDatasets.csv?datasetID,maxTime&datasetID=~" + quote(f'"{prefix}-.*"'), timeout=120)
+    if not r.ok:
+        return None
+    rows = pd.read_csv(io.StringIO(r.text), skiprows=[1]).dropna()
+    rows = rows[(rows["datasetID"] != dataset) & (pd.to_datetime(rows["maxTime"]) >= pd.Timestamp(START))]
+    for candidate in sorted(rows["datasetID"], key=lambda d: "ctd" not in d):
+        if set(TSP.values()) <= set(variables(candidate)):
+            return candidate
+    return None
+
+
 ph = hourly(PH_DATASET, [PH, *TSP.values()], PH)
+if not CTD_DATASET and not set(TSP.values()) <= set(ph.columns):
+    CTD_DATASET = platform_ctd(PH_DATASET)
+    print(f"{PH_DATASET} lacks temperature or pressure: taking them from {CTD_DATASET}, on the same platform")
 if CTD_DATASET:
     df = ph[[PH]].join(hourly(CTD_DATASET, list(TSP.values()), TSP["salinity"]), how="inner")
 else:

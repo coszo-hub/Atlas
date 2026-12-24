@@ -833,8 +833,12 @@ test("a data access question names its site's instruments of the type it asks fo
   const sites = { ...ASSETS, instruments: [...ASSETS.instruments,
     { refdes: "RS03AXPS-SF03A-2A-CTDPFA302", name: "Axial Seamount Shallow Profiler CTD Profiler", instrument: "CTD", site: "Axial Base Shallow Profiler Mooring", codes: ["CTDPF"] },
     { refdes: "RS03AXPS-PC03A-4A-CTDPFA303", name: "Axial Seamount Shallow Profiler CTD Profiler", instrument: "CTD", site: "Axial Base Shallow Profiler Mooring", codes: ["CTDPF"] }] };
+  // The part asked for first: the 200 m platform (PC) or the profiler vehicle (SF).
   assert.deepEqual(dataAccessInstruments("How do I get the CTD data from the 200 m platform at Axial Base shallow profiler", sites),
+    ["RS03AXPS-PC03A-4A-CTDPFA303", "RS03AXPS-SF03A-2A-CTDPFA302"]);
+  assert.deepEqual(dataAccessInstruments("Write code for the mixed layer depth from the Axial Base shallow profiler CTD", sites),
     ["RS03AXPS-SF03A-2A-CTDPFA302", "RS03AXPS-PC03A-4A-CTDPFA303"]);
+  assert.deepEqual(dataAccessInstruments("Axial Base 200 m CTD data", sites)[0], "RS03AXPS-PC03A-4A-CTDPFA303");   // "200 m" alone
   assert.deepEqual(dataAccessInstruments("How to download data from shallow profiler at axial base", sites), []);   // no type named
 });
 

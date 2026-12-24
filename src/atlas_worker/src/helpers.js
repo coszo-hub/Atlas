@@ -63,6 +63,9 @@ export const RECIPE_COLLECTION = "data_recipes";
 // Task recipes (data/TaskRecipes): a task's steps and tested script share that room with the instrument's download recipe.
 export const TASK_COLLECTION = "task_recipes";
 const RECIPE_CHARS = 16_000;
+// Beside a task recipe, the asked instrument's download recipe has room of its own: sharing the task's, it was cut
+// after the longest tasks (mixed-layer depth's 14,000 characters) before its dataset ID, and Gemma kept the example's.
+const DOWNLOAD_WITH_TASK_CHARS = 8_000;
 const isTask = (hit) => hit.collection_id === TASK_COLLECTION;
 const isRecipe = (hit) => hit.collection_id === RECIPE_COLLECTION || isTask(hit);
 // The records of every instrument of a type (typeRecords, for "what bottom pressure gauges are there") have room of
@@ -288,9 +291,10 @@ export function evidencePackage(hits, sourceNumbers) {
   // Full-text passages come last, in room of their own (eight passages of ~1,300 characters, the median page):
   // the main evidence and the passages never take each other's room.
   const room = { main: hits.some(isLayer) ? MAIN_WITH_FULLTEXT_CHARS : hits.some(isInventory) ? MAIN_WITH_INVENTORY_CHARS : MAX_EVIDENCE_CHARS,
-    layer: hits.some((hit) => hit.collection_id === LINKS_COLLECTION || hit.paperList) ? LINKS_CHARS : FULLTEXT_CHARS, recipe: RECIPE_CHARS, inventory: INVENTORY_CHARS };
+    layer: hits.some((hit) => hit.collection_id === LINKS_COLLECTION || hit.paperList) ? LINKS_CHARS : FULLTEXT_CHARS,
+    task: RECIPE_CHARS, recipe: hits.some(isTask) ? DOWNLOAD_WITH_TASK_CHARS : RECIPE_CHARS, inventory: INVENTORY_CHARS };
   for (const hit of hits) {
-    const budget = isLayer(hit) ? "layer" : isRecipe(hit) ? "recipe" : isInventory(hit) ? "inventory" : "main";
+    const budget = isLayer(hit) ? "layer" : isTask(hit) ? "task" : isRecipe(hit) ? "recipe" : isInventory(hit) ? "inventory" : "main";
     if (room[budget] <= 0) continue;
     const refs = [...new Set((hit.citations || []).map((c) => sourceNumbers.get(sourceKey(c.source_id || hit.chunk_id, c.url))).filter(Boolean))];
     const kind = isLayer(hit) ? "scientific literature, full text" : isTask(hit) ? "task recipe" : isRecipe(hit) ? "download recipe"
@@ -554,7 +558,7 @@ const ASSET_PLACES = [
   [/\baxial\b/i, /^(?:Axial|Central Caldera|Eastern Caldera|ASHES|International District)/],
 ];
 // Within a place, the platform a question names.
-const ASSET_PLATFORMS = [[/\bshallow profiler\b|\b200 m platform\b/i, /Shallow Profiler/], [/\bdeep profiler\b/i, /Deep Profiler/],
+const ASSET_PLATFORMS = [[/\bshallow profiler\b|(?<!\b(?:than|below|above|under|over|beyond|to|from|of|at)\s)\b200[- ]?m(?:eters?|etres?)?\b(?! (?:deep|below|depth|water))|\b200 m platform\b/i, /Shallow Profiler/], [/\bdeep profiler\b/i, /Deep Profiler/],
   [/\bseafloor\b|\bbenthic\b/i, /Seafloor|Benthic|Caldera|ASHES|International District/]];
 // Instrument words and the asset-management instrument types (vocab "Instrument") they mean.
 const ASSET_TYPES = [
@@ -733,6 +737,12 @@ function accessInstruments(question, directory) {
   if (best > 0) typed = typed.filter((i) => matched(i) === best);
   if (typed.length) instruments = typed;
   if (places && !platform && !nodes.size) { const fixed = instruments.filter((i) => !/Profiler/.test(i.site)); if (fixed.length) instruments = fixed; }
+  // A shallow profiler mooring holds the profiler vehicle (node SF) and the 200 m platform (PC): "the shallow profiler's
+  // CTD" is the vehicle's, "the 200 m (platform) CTD" the platform's. Asked for the vehicle's, the platform's came first.
+  if (platform && /Shallow Profiler/.test(platform[1].source)) {
+    const part = /\b200[- ]?m|\bplatforms?\b/i.test(q) ? /^[^-]+-PC/ : /^[^-]+-SF/;
+    instruments = [...instruments.filter((i) => part.test(i.refdes)), ...instruments.filter((i) => !part.test(i.refdes))];
+  }
   return { instruments, typed: typed.length > 0 };
 }
 

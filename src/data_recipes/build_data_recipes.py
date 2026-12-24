@@ -947,6 +947,22 @@ def raw_window(raw: dict) -> dict:
     return {"start": t.strftime("%Y-%m-%dT%H:%M:%S"), "end": (t + timedelta(minutes=10)).strftime("%Y-%m-%dT%H:%M:%S")}
 
 
+# The part of a profiler mooring an instrument is on, by its node: a shallow profiler mooring's 200 m platform (PC) and
+# profiler vehicle (SF), a deep profiler (DP). Named "Oregon Offshore Cabled Shallow Profiler Mooring CTD", the
+# platform's CTD read as the mooring's, and asked for "the Oregon Offshore 200 m platform CTD" with a task recipe whose
+# example is Axial Base's 200 m platform, Gemma kept the example. A benthic package is on the seafloor: asked for "the
+# Oregon Offshore seafloor ADCP", Gemma took the example's "Oregon Slope Base Seafloor ADCP" over "Oregon Offshore
+# Benthic Package ADCP".
+MOORING_PARTS = {"PC": "on its 200 m platform", "SF": "on its shallow profiler vehicle",
+                 "DP": "on its deep profiler vehicle"}
+
+
+def with_part(name: str, refdes: str | None) -> str:
+    node = (refdes or "").split("-")[1][:2] if (refdes or "").count("-") >= 2 else ""
+    part = MOORING_PARTS.get(node) if "Profiler" in name else "on the seafloor" if "Benthic Package" in name else None
+    return f"{name} {part}" if part else name
+
+
 def tested_note(result: dict, test: dict | None = None) -> str:
     if result.get("skipped") or not result.get("passed"):   # a deployment-long Gold Copy file is not downloaded for the test
         return ""
@@ -1044,7 +1060,7 @@ def recipe(sensor: dict, src: dict, retrieved: str, results: dict | None = None)
     if not routes and not refdes:
         return None
     routes.sort(key=lambda r: r[0])
-    name, label = sensor["name"], refdes or sensor["id"]
+    name, label = with_part(sensor["name"], refdes), refdes or sensor["id"]
     parts = [f"How to download {name} ({label}) data. Times are UTC; replace START and END (or the example dates) "
              f"with the asked timeframe. Each route was checked against its service on {retrieved[:10]}."]
     for i, (_, text, _, _) in enumerate(routes):
