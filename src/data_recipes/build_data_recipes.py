@@ -734,22 +734,125 @@ def earthscope_product_route(route: dict, info: dict) -> tuple[str, str]:
     return text, f"{FDSN}/fdsnws/station/1/query?net={net}&sta={sta}&loc={loc}&level=channel&format=text"
 
 
-def portal_route(url: str, label: str, info: dict) -> tuple[str, str]:
+# A portal file's time, from its name: COVIS-20230916T223002-diffuse1.tar.gz, ..._20261026T0000_UTC.dat,
+# UW_DAS_south_8Hz_20260128_170343.hdf5, ...-ReceiveFiber_2021-11-05T165911Z.h5, 2022-11-21-142922.jpg; or a time only
+# (DAS 2024's 145025.hdf5), whose date is its folder's.
+PORTAL_STAMP = r"(\d{4})-?(\d{2})-?(\d{2})(?:[T_-]?(\d{2})[:_-]?(\d{2})(?:[:_-]?(\d{2}))?)?"
+# Date folders under a portal directory, with any named folders before them: 2026/01/28/south/8Hz/, 2023/259/ (day of
+# year), 2026/10/, 20240510/dphi/, South90km/2021-11-05/, 2022/.
+PORTAL_LAYOUTS = [(r"(\d{4})/(0[1-9]|1[0-2])/(0[1-9]|[12]\d|3[01])/", "%Y/%m/%d/"), (r"(\d{4})/(\d{3})/", "%Y/%j/"),
+                  (r"(\d{4})/(0[1-9]|1[0-2])/", "%Y/%m/"), (r"(\d{4})(\d{2})(\d{2})/", "%Y%m%d/"),
+                  (r"(\d{4})-(\d{2})-(\d{2})/", "%Y-%m-%d/"), (r"(\d{4})/", "%Y/")]
+
+
+def portal_layout(path: str) -> str | None:
+    """The newest folder's path as a strftime layout when its folders are dates, else None: a session folder named by
+    its start (2022/09/2022-09-04_11-20-01/raw_data/) or a folder of numbers (COVIS-ENG's 2019/99/) is not a layout."""
+    for pattern, fmt in PORTAL_LAYOUTS:
+        m = re.fullmatch(r"((?:[A-Za-z][^/]*/)*)" + pattern + r"(.*)", path)
+        if m:
+            before, rest = m.group(1), m.group(m.lastindex)
+            if re.search(r"\d{4}", rest) or any(part.isdigit() for part in rest.split("/")):
+                return None
+            return before.replace("%", "%%") + fmt + rest.replace("%", "%%")
+    return None
+
+
+def portal_time(name: str, day: datetime | None = None) -> datetime | None:
+    m = re.search(PORTAL_STAMP, name)
+    if m:
+        try:
+            return datetime(*(int(x or 0) for x in m.groups()))
+        except ValueError:
+            pass
+    m = re.match(r"(\d{2})(\d{2})(\d{2})\b", name)
+    return day.replace(hour=int(m[1]), minute=int(m[2]), second=int(m[3])) if m and day else None
+
+
+def portal_window(info: dict) -> tuple[datetime, datetime] | None:
+    """The example timeframe: from the second-newest sample file to the newest, so the script takes those two and the
+    one before (a day of a daily file, an hour of COVIS's hourly ones, a minute of DAS)."""
+    layout = portal_layout(info["newest_path"])
+    day = datetime.strptime(info["newest_path"], layout) if layout and "%j" not in layout else None
+    times = sorted(t for t in (portal_time(n, day) for n in info["sample"]) if t)
+    return (times[-2] if len(times) > 1 else times[-1], times[-1]) if times else None
+
+
+def portal_route(url: str, label: str, info: dict) -> tuple[str, str, dict]:
+    """A PI data-portal directory: the script lists the folders of the timeframe, keeps the files whose names' times
+    fall in it (and the one before, which may run into it), lists them with their sizes in files.csv, and stops before
+    downloading more than MAX_GB. Its test is the window from portal_window."""
     sample = ", ".join(f"{n} ({s})" if s else n for n, s in zip(info["sample"], info["sample_sizes"]))
     where = f"{url}{info['newest_path']}" if info["newest_path"] else url
     big = max(info["sample_sizes"], key=parse_size, default=None)
     warning = f" Its files are large (up to {big} each)." if parse_size(big) > 1e9 else ""
+    layout, window = portal_layout(info["newest_path"]), portal_window(info)
+    t1, t2 = window or (datetime(2000, 1, 1), datetime(2000, 1, 1))
+    if layout:
+        folders = (f"Its folders are by date, {layout.replace('%%', '%')} under {url}, so the script lists the folders "
+                   f"of the timeframe.")
+        place = (f"BASE, LAYOUT = {url!r}, {layout!r}   # the folders, by date (strftime)\n")
+    else:
+        folders = (f"The script reads the one folder {where}; for another time, set FOLDER to the folder that holds it "
+                   f"(the folders are listed at {url}).")
+        place = f"BASE, LAYOUT = {where!r}, None   # one folder\n"
+    timed = "" if window else (" Its newest files' names carry no time, so the script finds none in a timeframe; "
+                               "pick the files by name instead.")
     text = (f"{label}: a public directory of files, no login, at {url}.{warning} It lists {info['entries']} entries, from "
             f"{', '.join(info['first_entries'][:2])} to {', '.join(info['last_entries'][-2:])}; the newest files, in "
-            f"{where}, are such as {sample or 'none listed'}. A script lists the folder and downloads the files whose "
-            f"names fall in the timeframe.\n"
-            f"```python\n# pip install requests\nimport re, requests\nfrom urllib.parse import urljoin\n\n"
-            f'FOLDER = {where!r}\n'
-            f'names = re.findall(r\'href="(?:\\./)?([A-Za-z0-9_+-][A-Za-z0-9._:+-]*)"\', requests.get(FOLDER, timeout=120).text)   # files, not folders\n'
-            f"for name in names:   # keep the names whose date is in the timeframe\n"
-            f'    with requests.get(urljoin(FOLDER, name), stream=True, timeout=600) as r, open(name, "wb") as f:\n'
-            f"        for block in r.iter_content(1 << 20):\n            f.write(block)\n```")
-    return text, url
+            f"{where}, are such as {sample or 'none listed'}. {folders} It keeps the files whose names' times fall in "
+            f"the timeframe, and the one just before it, which may run into it; writes their addresses and sizes to "
+            f"files.csv; and stops before downloading more than MAX_GB (5 GB), saying so. Set DOWNLOAD = False to only "
+            f"list them.{timed}\n"
+            f"```python\n# pip install requests\nimport re\nfrom datetime import datetime, timedelta\nfrom urllib.parse import urljoin\n\nimport requests\n\n"
+            f'START, END = "{t1:%Y-%m-%d %H:%M:%S}", "{t2:%Y-%m-%d %H:%M:%S}"   # UTC\n'
+            f"MAX_GB = 5        # stop before downloading more than this\n"
+            f"DOWNLOAD = True   # False: only list the files and their sizes in files.csv\n"
+            f"{place}"
+            f'STAMP = r"(\\d{{4}})-?(\\d{{2}})-?(\\d{{2}})(?:[T_-]?(\\d{{2}})[:_-]?(\\d{{2}})(?:[:_-]?(\\d{{2}}))?)?"   # a time in a file name\n\n'
+            f"def listing(folder):\n"
+            f"    page = requests.get(folder, timeout=120)\n"
+            f"    if page.status_code == 404:   # no folder for that date\n"
+            f"        return []\n"
+            f"    page.raise_for_status()\n"
+            f'    return re.findall(r\'href="(?:\\./)?([A-Za-z0-9_+-][A-Za-z0-9._:+-]*)"\', page.text)   # files, not folders\n\n'
+            f"def when(name, day):\n"
+            f"    m = re.search(STAMP, name)\n"
+            f"    if m:\n"
+            f"        try:\n"
+            f"            return datetime(*(int(x or 0) for x in m.groups()))\n"
+            f"        except ValueError:\n"
+            f"            pass\n"
+            f'    m = re.match(r"(\\d{{2}})(\\d{{2}})(\\d{{2}})\\b", name)   # a time only: the date is the folder\'s\n'
+            f"    return day.replace(hour=int(m[1]), minute=int(m[2]), second=int(m[3])) if m and day else None\n\n"
+            f"t1, t2 = datetime.fromisoformat(START), datetime.fromisoformat(END)\n"
+            f"folders = {{}}\n"
+            f"day = (t1 - timedelta(days=1)).replace(hour=0, minute=0, second=0)   # from the day before: its last file may run on\n"
+            f"while day <= t2:\n"
+            f"    folders.setdefault(urljoin(BASE, day.strftime(LAYOUT)) if LAYOUT else BASE, day if LAYOUT else None)\n"
+            f"    day += timedelta(days=1)\n"
+            f"found = sorted((t, urljoin(folder, name)) for folder, day in folders.items() for name in listing(folder)\n"
+            f"               if (t := when(name, day)))\n"
+            f"keep = [f for f in found if t1 <= f[0] <= t2]\n"
+            f"before = [f for f in found if f[0] < t1]\n"
+            f"keep = before[-1:] + keep   # the file just before the window may run into it\n"
+            f"if not keep:\n"
+            f'    raise SystemExit(f"No files from {{START}} to {{END}}" + (f"; the newest is {{found[-1][0]}}" if found else ""))\n'
+            f'sizes = [int(requests.head(u, timeout=60, allow_redirects=True).headers.get("Content-Length", 0)) for _, u in keep]\n'
+            f'with open("files.csv", "w") as f:\n'
+            f'    f.write("time_utc,url,bytes\\n")\n'
+            f"    for (t, u), n in zip(keep, sizes):\n"
+            f'        f.write(f"{{t:%Y-%m-%dT%H:%M:%S}},{{u}},{{n}}\\n")\n'
+            f'print(f"{{len(keep)}} files, {{sum(sizes) / 1e9:.2f}} GB")\n'
+            f"if sum(sizes) > MAX_GB * 1e9:\n"
+            f'    raise SystemExit(f"{{sum(sizes) / 1e9:.1f}} GB is more than MAX_GB = {{MAX_GB}}: narrow START, END or raise MAX_GB")\n'
+            f"for t, u in keep if DOWNLOAD else []:\n"
+            f'    with requests.get(u, stream=True, timeout=600) as r, open(u.rsplit("/", 1)[-1], "wb") as f:\n'
+            f"        r.raise_for_status()\n"
+            f"        for block in r.iter_content(1 << 20):\n"
+            f"            f.write(block)\n```")
+    test = {"start": f"{t2:%Y-%m-%d %H:%M:%S}", "end": f"{t2:%Y-%m-%d %H:%M:%S}"} if window else {}
+    return text, url, test
 
 
 def github_route(url: str, label: str, info: dict) -> tuple[str, str]:
@@ -844,9 +947,14 @@ def raw_window(raw: dict) -> dict:
     return {"start": t.strftime("%Y-%m-%dT%H:%M:%S"), "end": (t + timedelta(minutes=10)).strftime("%Y-%m-%dT%H:%M:%S")}
 
 
-def tested_note(result: dict) -> str:
-    if result.get("skipped"):          # a deployment-long Gold Copy file is not downloaded for the test
+def tested_note(result: dict, test: dict | None = None) -> str:
+    if result.get("skipped") or not result.get("passed"):   # a deployment-long Gold Copy file is not downloaded for the test
         return ""
+    big = max((parse_size(x) for x in (test or {}).get("file_sizes", [])), default=0)
+    if (test or {}).get("kind") == "portal" and 2 * big > 1e9:   # test_recipes.py's PORTAL_DOWNLOAD_BYTES
+        return (f"\nTested {result['date']}: the script ran in a clean Python environment with DOWNLOAD = False and listed "
+                f"the timeframe's files and their sizes in files.csv; they were not downloaded, as each is up to "
+                f"{big / 1e9:.1f} GB.")
     return f"\nTested {result['date']}: the script ran in a clean Python environment and wrote {result['wrote']}."
 
 
@@ -919,8 +1027,9 @@ def recipe(sensor: dict, src: dict, retrieved: str, results: dict | None = None)
                         "summary": f"OOI Gold Copy stream {streams[0][0]}, {day(g['first'])} to {day(g['last'])}", "until": day(g["last"])}))
     for a in access:
         if a["kind"] == "pi_portal" and a["url"] in src["portal"] and src["portal"][a["url"]]["sample"]:
-            routes.append((4, *portal_route(a["url"], a["label"], src["portal"][a["url"]]),
-                           {"kind": "portal", "file_sizes": src["portal"][a["url"]]["sample_sizes"], "summary": f"the RCA PI data portal, {a['url']}"}))
+            text, url, test = portal_route(a["url"], a["label"], src["portal"][a["url"]])
+            routes.append((4, text, url, {"kind": "portal", "file_sizes": src["portal"][a["url"]]["sample_sizes"], **test,
+                                          "summary": f"the RCA PI data portal, {a['url']}"}))
         if a["kind"] == "ucsd_ascpr":
             f = a["files"][0]
             routes.append((4, *ascpr_route(a), {"kind": "ucsd", "start": f["start"][:19], "end": f["end"][:19],
@@ -930,7 +1039,7 @@ def recipe(sensor: dict, src: dict, retrieved: str, results: dict | None = None)
     for i, r in enumerate(routes):
         r[3]["id"] = f"{sensor['id']}#{r[3]['kind']}#{hashlib.sha256(r[2].encode()).hexdigest()[:8]}"
         r[3]["code"] = re.search(r"```python\n(.*?)```", r[1], re.S).group(1) if "```python" in r[1] else None
-    routes = [(rank, text + tested_note(results[test["id"]]), url, test) if test["id"] in results else (rank, text, url, test)
+    routes = [(rank, text + tested_note(results[test["id"]], test), url, test) if test["id"] in results else (rank, text, url, test)
               for rank, text, url, test in routes if results.get(test["id"], {}).get("passed", True)]
     if not routes and not refdes:
         return None

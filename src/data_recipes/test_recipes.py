@@ -32,6 +32,7 @@ RESULTS = ROOT / "runtime_data/DataRecipes/test_results.json"
 TIMEOUT_S = 900
 WORK_CAP = "1500m"       # the container's work folder is a tmpfs of this size: a test cannot fill the host's disk
 MAX_FILE_BYTES = 1e9     # a route whose files are larger (the HD camera's 14 GB videos) is not run
+PORTAL_DOWNLOAD_BYTES = 1e9   # a portal test downloads its files only when two fit; else it lists them (files.csv)
 
 
 IMAGE = "rca-atlas-recipes:" + __import__("hashlib").sha256(
@@ -69,11 +70,19 @@ def windowed(test: dict) -> str | None:
     elif kind == "earthscope":
         code, n = re.subn(r'^t1, t2 = .*$', f't1, t2 = UTCDateTime("{test["start"]}"), UTCDateTime("{test["end"]}")', code,
                           count=1, flags=re.M)
-    elif kind == "portal":
-        code, n = re.subn(r"^for name in names:", "for name in names[-1:]:", code, count=1, flags=re.M)
+    elif kind == "portal":   # the newest sample file and the one before; large files are only listed, with their sizes
+        code, n = re.subn(r'^START, END = .*$', f'START, END = "{test.get("start")}", "{test.get("end")}"', code, count=1,
+                          flags=re.M) if test.get("start") else (code, 0)
+        if n and portal_listed_only(test):
+            code = re.sub(r"^DOWNLOAD = True", "DOWNLOAD = False", code, count=1, flags=re.M)
     else:
         n = 1
     return code if n else None
+
+
+def portal_listed_only(test: dict) -> bool:
+    """A portal route whose two newest files would not fit the work folder: its test lists them and their sizes."""
+    return test["kind"] == "portal" and 2 * max((parse_size(x) for x in test.get("file_sizes", [])), default=0) > PORTAL_DOWNLOAD_BYTES
 
 
 def parse_size(text: str | None) -> float:
@@ -94,7 +103,7 @@ def run(test: dict, img: str) -> dict:
     if not code:
         return {**result, "error": "no code, or its timeframe line was not found"}
     largest = max((parse_size(x) for x in test.get("file_sizes", [])), default=0)
-    if largest > MAX_FILE_BYTES:
+    if largest > MAX_FILE_BYTES and test["kind"] != "portal":
         return {**result, "passed": True, "skipped": f"its files are up to {size(largest)}",
                 "wrote": f"nothing (not run: its files are up to {size(largest)})"}
     name = "recipe-" + re.sub(r"[^a-z0-9]+", "-", test["id"].lower())[:60] + "-" + os.urandom(3).hex()
