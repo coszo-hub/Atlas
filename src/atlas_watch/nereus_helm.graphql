@@ -6,12 +6,11 @@ query HelmQuery {
       ...HelmNodeFragment
     }
   }
+  
   fragment HelmInstrumentFragment on instruments {
     __typename
     id
     designator
-    details
-    ipAddress: ip_address
     operationalStatusCode: operational_status_code
     alertsAreEnabled: alerts_are_enabled
     alertStateCode: alert_state_code
@@ -129,13 +128,13 @@ query HelmQuery {
     }
   }
 
+  
   fragment HelmNodeFragment on nodes {
     __typename
     id
     parentId: parent_id
     designator
     description
-    ipAddress: ip_address
     mooringUid: mooring_uid
     site: site
     type

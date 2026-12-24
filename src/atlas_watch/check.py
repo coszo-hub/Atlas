@@ -36,6 +36,7 @@ FDSN = "https://service.earthscope.org/fdsnws"
 NEREUS = "https://nereus.ooirsn.uw.edu/hasura/v1/graphql"
 AXIAL = "http://axial.ocean.washington.edu/"
 BIN = 10   # minutes, ERDDAP's bins
+ERDDAP_LAG = 2 * 86400   # an ERDDAP dataset whose newest row is this close before the window is behind, not stopped
 UA = {"User-Agent": "RCA-Atlas-Watcher/1.0 (daily data check)"}
 
 
@@ -157,6 +158,10 @@ def check_erddap(sensor: dict, start: float, end: float) -> dict:
             cells = line.split(",")
             if len(cells) > 1 and any(c.strip() not in ("", "0", "NaN") for c in cells[1:]):
                 bins.append(datetime.strptime(cells[0].strip(), "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc).timestamp())
+    if not bins and newest is not None and start - ERDDAP_LAG <= newest <= start:
+        # ERDDAP has not reached the window yet: it loads a day at a time (on 24 Dec 2026 at 07:42 the Oregon
+        # Offshore CTDs' newest rows were the day before's, reported as no data; by 20:00 they covered the window).
+        return {**out, "state": "unchecked", "detail": f"ERDDAP has not reached the 24 hours yet (its newest row is {iso(newest)[:16].replace('T', ' ')} UTC)"}
     if not bins:
         before = min(end, newest or end)
         last = max((t for t in (erddap_last_measured(dataset, v, before) for v in measured) if t), default=None)
@@ -519,14 +524,20 @@ def main() -> None:
         channels = station_channels(start, end)
     except Exception:
         channels = {}
+    # A failed source is named in the report and the log: from about 26 Nov 2026 Nereus refused the saved HelmQuery
+    # ("query is not allowed": its allow-list follows its web app, which had changed the query), and for a month 21
+    # sensors read "Nereus unreachable" with nothing saying why.
+    sources: dict[str, str] = {}
     try:
         nereus = nereus_status()
-    except Exception:
-        nereus = None
+    except Exception as e:
+        nereus, sources["nereus"] = None, f"{type(e).__name__}: {e}"[:200]
     try:
         notes = nereus_notes(end)
-    except Exception:
-        notes = {}
+    except Exception as e:
+        notes, sources["nereusNotes"] = {}, f"{type(e).__name__}: {e}"[:200]
+    for name, error in sources.items():
+        print(f"warning: {name} failed: {error}", file=sys.stderr)
     with ThreadPoolExecutor(args.jobs) as pool:
         rows = list(pool.map(lambda s: check_one(s, start, end, channels, nereus, notes), sensors))
     shared_diversion(rows, end)
@@ -546,7 +557,7 @@ def main() -> None:
     # "day" names the report (its dated copy): the last UTC day the window reaches.
     report = {"from": iso(start), "to": iso(end), "day": iso(end - 1)[:10],
               "generatedAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-              "axial200Hz": axial_200hz(), "counts": counts, "sensors": rows}
+              "axial200Hz": axial_200hz(), "counts": counts, **({"sourceErrors": sources} if sources else {}), "sensors": rows}
     Path(args.out).write_text(json.dumps(report, indent=1) + "\n")
     print(json.dumps({k: report[k] for k in ("from", "to", "axial200Hz", "counts")}))
 

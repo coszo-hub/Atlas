@@ -304,3 +304,21 @@ class NotesTests(unittest.TestCase):
         self.assertEqual(out["RS03CCAL-MJ03F-05-BOTPTA301"], {"title": "Data output stopped - again", "category": "INSTRUMENT_FAULT",
             "message": "No data output or ping response. 11/8/26 - Instrument set to failed.", "startedAt": "2026-10-28T22:39:00+00:00"})
         self.assertEqual(len(out["R2"]["message"]), check.NOTE_CHARS + 1)
+
+
+class ErddapLagTests(unittest.TestCase):
+    SENSOR = {"id": "X", "gap": 60, "check": {"method": "erddap", "dataset": "ooi-x"}}
+
+    def run_check(self, newest):
+        with mock.patch.object(check, "erddap_info", return_value=(newest, ["v"])), \
+             mock.patch.object(check, "erddap_last_measured", return_value=newest):
+            return check.check_erddap(self.SENSOR, DAY, DAY + 86400)
+
+    def test_erddap_behind_the_window_is_not_checked_yet(self):
+        r = self.run_check(DAY - 4 * 3600)   # its newest row is the day before's, hours before the window
+        self.assertEqual(r["state"], "unchecked")
+        self.assertIn("not reached", r["detail"])
+
+    def test_erddap_stopped_weeks_before_is_no_data(self):
+        r = self.run_check(DAY - 20 * 86400)
+        self.assertEqual(r["state"], "no_data")
