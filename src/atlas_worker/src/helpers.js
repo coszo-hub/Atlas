@@ -1258,3 +1258,46 @@ export function hys14ClockNote(question) {
     + `Correct them with Chronfix (${HYS14_CLOCK.url}), which holds HYS14's hourly clock correction. It applies to every `
     + "channel of the seismometer, not to the station's PREST or VEL3D.";
 }
+
+// The tidal seafloor pressure gauges' (PREST's) known data problems, from COSZO's day-by-day diagnostics of each gauge
+// (github.com/coszo-hub/absolute-seafloor-pressure, PREST-data-collection/output/temporal_anomaly, 2014 to 1 May 2026)
+// and the PREST de-tiding recipe's checks: the corpus holds the diagnostics only as metrics tables, and Gemma, asked
+// whether the PREST data have issues, had none to give. Not the BOTPTs inside Axial's caldera, another instrument.
+export const PREST_ISSUES_URL = "https://github.com/coszo-hub/absolute-seafloor-pressure";
+const PREST = /\bprest[ab]?\d*\b|\btid(?:al|e) (?:seafloor )?pressure\b|\b(?:seafloor|bottom|absolute) pressure (?:gauges?|sensors?|recorders?)\b|\bpressure (?:gauges?|sensors?)\b/i;
+const NOT_PREST = /\bbotpt|\bnano-?bpr|\bbottom pressure and tilt|\btilt|\bscpr|\bcaldera\b/i;
+const DATA_ISSUE = /\b(?:issues?|problems?|errors?|gaps?|outages?|missing|holes?|quality|reliab\w*|trust\w*|anomal\w*|glitch\w*|jumps?|offsets?|drifts?|timing|timestamps?|clock|sampl\w* (?:rate|interval)|caveats?|pitfalls?|known|wrong|bad|broken)\b/i;
+export function asksPrestIssues(question) {
+  const q = String(question || "");
+  return PREST.test(q) && !NOT_PREST.test(q) && DATA_ISSUE.test(q);
+}
+export function prestIssuesRecord() {
+  return {
+    chunk_id: "prest_data_issues", collection_id: "coszo_hub", collection_label: "coszo_hub", score: 1, metadata: {},
+    title: "PREST tidal seafloor pressure gauges: known data issues (outages, timing, jumps, drift)",
+    text: "Known issues in the data of the RCA's three tidal seafloor pressure gauges (PREST), from COSZO's day-by-day "
+      + "diagnostics of each gauge from 2014 to 1 May 2026. Each has data on most days, and each has about 290 to 350 "
+      + "days with samples missing within the day (Hydrate Ridge 352, Slope Base 297, Axial Base 291).\n"
+      + "- Southern Hydrate Ridge summit (RS01SUM1-LJ01B-09-PRESTB102, recorded at station HYS14): no data 19 August 2020 to "
+      + "12 August 2022, 19 June 2023 to 9 April 2024, and 7 May to 20 August 2024 (with a gap on 5 July), and shorter "
+      + "holes in May and July-August 2020. Irregular timestamps from 21 August to 3 October 2015: the apparent sample "
+      + "interval fell from 15 s to under 1 s and the timestamps scattered by up to 817 s (12 September 2015), so data "
+      + "from those weeks need checking before use. It sampled every 15 s until 10 August 2017 and every 1 s from 12 "
+      + "August 2017. The gauge was redeployed across the gap of 11 August 2017, when the record changed from UDO to "
+      + "LDO, and the de-tided depth jumped 25.7 cm there: a trend across it (June-September 2017) came out as 109 cm/yr.\n"
+      + "- Oregon Slope Base (RS01SLBS-MJ01A-06-PRESTA101, station HYSB1): no data 22 December 2020 to 23 August 2021 "
+      + "and 14 January to 9 August 2024, and shorter holes in May and July-August 2020, August-September 2022 and "
+      + "late 2023. It sampled every 15 s until 26 June 2018 and every 1 s from 27 June 2018. Timestamp scatter "
+      + "stayed under about 12 s.\n"
+      + "- Axial Base (RS03AXBS-MJ03A-06-PRESTA301, station AXBA1): no data 17 February to 16 August 2020, and 27 "
+      + "November to 13 December 2023. It samples every 15 s throughout. Timestamp scatter stayed under about 17 s. "
+      + "Short gaps can carry jumps of a few centimetres (April 2024: -6.5 and +7.7 cm across gaps of two days and 14 "
+      + "hours).\n"
+      + "For every gauge: a quartz gauge drifts, fastest in the months after it is deployed, so a single gauge's trend "
+      + "is partly drift (Slope Base, January-March 2025: 0.6 cm/yr); take a trend within one deployment, or remove "
+      + "each jump across a gap first. EarthScope's copy (network OO, location 10, pascals) has the same long holes. "
+      + "The PREST's timing is its own: HYS14's seismometer clock error (2022-2025) does not affect the Hydrate Ridge "
+      + "PREST. The BOTPTs inside Axial's caldera are a different instrument.",
+    citations: [{ source_id: "prest_data_issues", title: "Absolute seafloor pressure at the RCA: PREST data diagnostics (COSZO Hub)", url: PREST_ISSUES_URL }],
+  };
+}

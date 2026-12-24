@@ -2,7 +2,7 @@
 // Browser requests contain only a question. The Worker fetches evidence itself
 // and returns stable corpus citations, never a Gemini key or Graph-RAG API key.
 
-import { RECIPE_COLLECTION, TASK_COLLECTION, taskRecipeIds, coszoSensorIds, withRangeNote, withoutOffRouteAccess, isAxialRecord, isCoszoRecord, isMarginQuestion, offMargin, marginAssets, codeModeAnswer, withTestedScript, answerPrompt, axialDayWindow, evidencePackage, eventsInWindow, fullTextFor, interleave, isInstrumentInventoryQuestion, isDasOverview, DAS_EXPERIMENTS, locatedUntil, magnitudeFloor, isPaperUsageQuestion, asksForPapers, topicText, topicLeads, isAssetQuestion, assetChunkIds, stationDesignators, withStationName, isDataAccessQuestion, dataAccessSites, dataAccessInstruments, typeOnlyInstruments, isOrientationQuestion, orientationStations, placeStations, orientationForStations, distinctiveWords, instrumentSearch, instrumentCodes, questionCodes, askedPlace, placeDesignators, typeInventory, isStatusQuestion, statusSearch, askedType, instrumentKey, liveTargetOf, liveStatusHit, namedDas, paperKey, paperKeys, publicHit, questionParts, searchText, sourceKey, sourceKind, withPlaces, withRouteCitations, asksHys14Clock, hys14ClockRecord, hys14ClockNote } from "./helpers.js";
+import { RECIPE_COLLECTION, TASK_COLLECTION, taskRecipeIds, coszoSensorIds, withRangeNote, withoutOffRouteAccess, isAxialRecord, isCoszoRecord, isMarginQuestion, offMargin, marginAssets, codeModeAnswer, withTestedScript, answerPrompt, axialDayWindow, evidencePackage, eventsInWindow, fullTextFor, interleave, isInstrumentInventoryQuestion, isDasOverview, DAS_EXPERIMENTS, locatedUntil, magnitudeFloor, isPaperUsageQuestion, asksForPapers, topicText, topicLeads, isAssetQuestion, assetChunkIds, stationDesignators, withStationName, isDataAccessQuestion, dataAccessSites, dataAccessInstruments, typeOnlyInstruments, isOrientationQuestion, orientationStations, placeStations, orientationForStations, distinctiveWords, instrumentSearch, instrumentCodes, questionCodes, askedPlace, placeDesignators, typeInventory, isStatusQuestion, statusSearch, askedType, instrumentKey, liveTargetOf, liveStatusHit, namedDas, paperKey, paperKeys, publicHit, questionParts, searchText, sourceKey, sourceKind, withPlaces, withRouteCitations, asksHys14Clock, hys14ClockRecord, hys14ClockNote, asksPrestIssues, prestIssuesRecord } from "./helpers.js";
 // Which OOI asset-management chunk holds which instrument, site, type, cruise year and depth band (written by
 // src/ooi_asset_management/build_asset_metadata.py).
 import ASSET_DIRECTORY from "./asset_directory.json" with { type: "json" };
@@ -231,7 +231,7 @@ function selectedEvidenceHits(context, question) {
   const product = namedDataProduct(question);
   let hits = prioritizedHits(context, question, isInstrumentInventoryQuestion(question) ? 16 : answerMode(question) === "compact" ? 8 : 6);
   // Live status checks lead a status question; each DAS experiment's own record leads a question about them all.
-  const lead = [...(context.clock || []), ...(context.watch || []), ...(context.orientation || []), ...(context.live || []), ...(context.experiments || []), ...(context.access || []), ...(context.assets || []), ...(context.inventory || []),
+  const lead = [...(context.clock || []), ...(context.prest || []), ...(context.watch || []), ...(context.orientation || []), ...(context.live || []), ...(context.experiments || []), ...(context.access || []), ...(context.assets || []), ...(context.inventory || []),
     ...(context.papers || []), ...(context.links || [])];
   if (lead.length) {
     const ids = new Set(lead.map((hit) => hit.chunk_id));
@@ -1046,6 +1046,7 @@ export default {
       if (isOrientationQuestion(query)) context.orientation = await orientationRecords(query, env);
       if (isWatchQuestion(query)) context.watch = await watchRecords(ctx);
       if (asksHys14Clock(query)) context.clock = [hys14ClockRecord()];   // HYS14's timing error, with its dates
+      if (asksPrestIssues(query)) context.prest = [prestIssuesRecord()];   // the PREST gauges' outages, timing and jumps
       // Download recipes reach the evidence only through the data access lookup: in the general results they named
       // other instruments' routes beside an answer ("AXBA1" brought the HPIES and current meter recipes).
       context.hits = (context.hits || []).filter((hit) => hit.collection_id !== RECIPE_COLLECTION && hit.collection_id !== TASK_COLLECTION);

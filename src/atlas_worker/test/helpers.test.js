@@ -1297,3 +1297,16 @@ test("HYS14 timing error: a question about it gets the record with its dates", (
   for (const q of ["What time is it at Axial?", "download HYS14 data", "How deep is HYS14?"]) assert.ok(!asksHys14Clock(q), q);
   assert.match(hys14ClockRecord().text, /10 August 2022.*8 May 2025.*not the station's PREST/s);
 });
+
+test("a question about the PREST gauges' data problems gets their known issues; the BOTPT and plain PREST questions do not", async () => {
+  const { asksPrestIssues, prestIssuesRecord } = await import("../src/helpers.js");
+  for (const q of ["are there issues in prest data", "Is the tidal pressure data at Slope Base reliable?", "What gaps are in the seafloor pressure gauge records?", "PRESTB102 timestamps problem 2015"])
+    assert.ok(asksPrestIssues(q), q);
+  for (const q of ["Are there gaps in the BOTPT data?", "What does the PREST measure?", "HYS14 timing error", "pressure gaps at the central caldera"])
+    assert.ok(!asksPrestIssues(q), q);
+  const r = prestIssuesRecord();
+  assert.match(r.text, /19 August 2020 to 12 August 2022/);
+  assert.match(r.text, /25\.7 cm/);
+  assert.match(r.text, /does not affect the Hydrate Ridge PREST/);
+  assert.equal(r.citations[0].url, "https://github.com/coszo-hub/absolute-seafloor-pressure");
+});
