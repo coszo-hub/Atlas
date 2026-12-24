@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
-import { paperKey, assetChunkIds, dataAccessSites, dataAccessInstruments, typeOnlyInstruments, isOrientationQuestion, isOrientationIssueQuestion, placeStations, orientationForStations, isDataAccessQuestion, distinctiveWords, isAssetQuestion, questionCodes, askedPlace, isPaperUsageQuestion, instrumentSearch, instrumentCodes, typeInventory, statusSearch, askedType, liveTargetOf, isStatusQuestion, refdesOf, liveStatusHit, locatedUntil, magnitudeFloor, isDasOverview, DAS_EXPERIMENTS, answerPrompt, axialDayWindow, evidencePackage, eventsInWindow, excerpt, isInstrumentInventoryQuestion, namedDas, parseHypo71Events, publicHit, searchText, sourceKey, sourceKind, fullTextFor, paperKeys, withPlaces, withRouteCitations, questionParts, interleave, taskRecipeIds, codeModeAnswer, withTestedScript, withoutOffRouteAccess, isAxialRecord, isCoszoRecord, isMarginQuestion, offMargin, marginAssets, asksHys14Clock, hys14ClockRecord, hys14ClockNote } from "../src/helpers.js";
+import { paperKey, assetChunkIds, dataAccessSites, dataAccessInstruments, typeOnlyInstruments, isOrientationQuestion, isOrientationIssueQuestion, placeStations, orientationForStations, isDataAccessQuestion, distinctiveWords, isAssetQuestion, questionCodes, askedPlace, isPaperUsageQuestion, instrumentSearch, instrumentCodes, typeInventory, statusSearch, askedType, liveTargetOf, isStatusQuestion, refdesOf, liveStatusHit, locatedUntil, magnitudeFloor, isDasOverview, DAS_EXPERIMENTS, answerPrompt, axialDayWindow, evidencePackage, eventsInWindow, excerpt, isInstrumentInventoryQuestion, namedDas, parseHypo71Events, publicHit, searchText, sourceKey, sourceKind, fullTextFor, paperKeys, withPlaces, withRouteCitations, questionParts, interleave, taskRecipeIds, codeModeAnswer, isNonGeophysicalRequest, NON_GEOPHYSICAL_ANSWER, withTestedScript, withoutOffRouteAccess, isAxialRecord, isCoszoRecord, isMarginQuestion, offMargin, marginAssets, asksHys14Clock, hys14ClockRecord, hys14ClockNote } from "../src/helpers.js";
 
 const hypo71 = await readFile(new URL("./fixtures/hypo71_20260923.dat", import.meta.url), "utf8");
 
@@ -1334,4 +1334,29 @@ test("a cruise named by ID, VISIONS year or a year beside cruise words", async (
   assert.equal(asksCruiseDocuments("What does the TN407 cruise report say?"), false);
   assert.equal(asksCruiseAssets("Which instruments were recovered on the 2022 cruise?"), true);
   assert.equal(asksCruiseAssets("What did the 2022 VISIONS cruise do at Axial?"), false);
+});
+
+test("code and task requests about non-geophysical sensors get the fixed answer; questions about them do not", () => {
+  assert.equal(NON_GEOPHYSICAL_ANSWER, "We currently do not provide any information related to non geophysical tasks.");
+  for (const q of ["give me the code to do oxygen saturation at the Oregon Shelf", "Give me code to plot pH at Slope Base",
+    "Write a Python script to download pCO2 data from the Oregon Offshore shallow profiler", "code for nitrate profiles",
+    "How do I calculate oxygen saturation from the optode?", "Plot chlorophyll at the Axial shallow profiler for August",
+    "can you compute aragonite saturation at the shelf", "make me an echogram from the ZPLSC", "Show me a plot of PAR against depth",
+    "write code for RS03AXBS-LJ03A-12-DOSTAD301", "I want to compare pCO2 and pH", "How do I process AC-S data?",
+    "matlab code for the spectral irradiance sensor", "write code to plot the fluorometer data", "How can I estimate the euphotic depth?",
+    "script to plot DO concentration at Axial Base", "python for O2 at the shelf", "write a function to correct the SUNA nitrate"]) {
+    assert.equal(isNonGeophysicalRequest(q), true, q);
+  }
+  for (const q of ["What dissolved oxygen sensors are at Axial Base?", "Is the Axial Base oxygen sensor working?", "Which instruments measure dissolved oxygen?",
+    "Show me the oxygen sensors at Slope Base", "How does the pH sensor work?", "What is the reference code of the oxygen sensor?",
+    "What is the code for the Axial Base oxygen sensor?", "How do I download data from the Axial Base dissolved oxygen sensor?",
+    "How do we measure oxygen on the seafloor?", "Find the oxygen sensor at Slope Base", "How do I calibrate a pH sensor?",
+    "Find papers on hypoxia on the Oregon Shelf", "What are the calibration coefficients of the nitrate sensor?",
+    "Write code to remove the tides from the eastern caldera BOTPT pressure", "Write code to download the CTD data at Axial Base",
+    "write code to plot the pressure at benchmark O2", "Write code for ADCP backscatter at Slope Base", "How do I estimate seismic attenuation at Axial?",
+    "Write code to plot the vent temperature at ASHES", "Write code to read the par file for the seismometer"]) {
+    assert.equal(isNonGeophysicalRequest(q), false, q);
+  }
+  assert.equal(isNonGeophysicalRequest("oxygen at Axial Base in March", { code: true }), true);   // the chat's Code toggle
+  assert.equal(isNonGeophysicalRequest("tides at the eastern caldera", { code: true }), false);
 });

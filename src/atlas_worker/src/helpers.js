@@ -665,6 +665,35 @@ export function codeModeAnswer(tasks) {
     + "\nAsk for one of these, naming the instrument, place and time; or name an instrument to get a script that downloads its data.";
 }
 
+// Code and task requests about the sensors taken off the geophysical list (removal_request/: dissolved oxygen, pH, pCO2,
+// nitrate, fluorometers, PAR, spectral irradiance, AC-S, bio-acoustic sonars) get one fixed answer. Questions about the
+// instruments themselves (where, status, calibrations, papers, where their data are) are answered as before.
+export const NON_GEOPHYSICAL_ANSWER = "We currently do not provide any information related to non geophysical tasks.";
+// "backscatter", "attenuation" and "carbonate" alone are also the ADCPs', the seismometers' and Hydrate Ridge's words.
+const NON_GEOPHYSICAL = new RegExp("\\b(?:(?:dissolved )?oxygen|optodes?|hypoxi\\w*|anoxi\\w*|deoxygenat\\w*|omz|p ?co2|co2|carbon dioxide|"
+  + "ph(?!\\.? ?d\\b)|acidification|aragonite|calcite|alkalinity|co2sys|pyco2sys|carbonate (?:system|chemistry|saturation|ions?)|corrosive (?:water|days?)\\w*|"
+  + "nitrates?|nitraclines?|nutriclines?|nutrients?|suna|isus|chlorophyll\\w*|chl-?a|fluoromet\\w*|fluorescence|cdom|phytoplankton|(?:algal|spring|plankton) blooms?|"
+  + "turbidity|(?:optical|particulate|particle) backscatter|nepheloid|bbp|photosynthetic\\w*|euphotic|(?:sun)?light (?:attenuation|penetration|extinction|levels?|profiles?)|"
+  + "(?:spectral |downwelling )?irradiance|spectrophotomet\\w*|ac-?s|optical (?:absorption|attenuation)|beam attenuation|"
+  + "bio-?acoustic\\w*|zooplankton|krill|echograms?|(?:diel )?vertical migrations?|ek[68]0|"
+  + "(?:dosta|dofst|phsen|pco2[wa]|nutnr|flort|flord|flntu|flcdr|parad|spkir|optaa|zplsc)\\w*)\\b", "i");
+const NON_GEOPHYSICAL_CASED = /\bPAR\b|\bDO (?:sensors?|data|concentrations?|levels?|profiles?|saturation)\b|\bO2\b/;   // not "par", "do", nor the benchmark O2
+const TASK_VERB = "(?:plot|graph|comput|calculat|estimat|deriv|detect|remov|filter|correct|convert|analy[sz]|process|compar|cross-?check|validat|integrat|"
+  + "averag|smooth|interpolat|grid|bin|fit|visuali[sz]|draw|quality[- ]control|despik)\\w*";
+const NON_GEOPHYSICAL_REQUEST = [
+  // code, unless it is an instrument's own code ("what is the reference code of the oxygen sensor")
+  /\b(?:scripts?|python|matlab|jupyter|notebooks?|snippets?)\b|(?<!\b(?:reference|instrument|sensor|site|node|platform|station|ooi|class|series|type)\s)(?<!\bwhat(?:'s| is| are) the\s)\bcode\b|\b(?:write|create|give me|need|want) (?:me )?an? (?:\w+ )?(?:program|function|recipe)\b/i,
+  new RegExp(`^\\s*(?:please\\s+)?(?:can|could|would|will) you\\s+(?:please\\s+)?(?:help me\\s+)?${TASK_VERB}\\b`, "i"),
+  new RegExp(`^\\s*(?:please\\s+)?(?:help me\\s+)?(?:to\\s+)?${TASK_VERB}\\b`, "i"),
+  new RegExp(`\\b(?:how (?:do|can|would|should|could) (?:i|we|you|one)|how to|i (?:want|need|would like|'d like) to|help me)\\s+(?:\\w+\\s+){0,2}?${TASK_VERB}\\b`, "i"),
+  /\b(?:make|draw|show|give|create|generate|produce|build)\s+(?:me\s+|us\s+)?(?:\S+\s+){0,5}?(?:plots?|figures?|graphs?|charts?|echograms?|time series|profiles?|sections?|spectr(?:a|um))\b/i,
+];
+export function isNonGeophysicalRequest(question, { code = false } = {}) {
+  const q = String(question || "");
+  const named = NON_GEOPHYSICAL.test(q) || (NON_GEOPHYSICAL_CASED.test(q) && !coszoSensorIds(q).length);
+  return named && !asksForPapers(q) && (code || NON_GEOPHYSICAL_REQUEST.some((asked) => asked.test(q)));
+}
+
 // The COSZO sensors a question names that have no OOI code: the absolute pressure benchmarks O1-O6 and O2B (Cook et
 // al., 2023) when it is about pressure ("O2" alone may be oxygen), and a planned cabled sensor by its site and type
 // ("the Oregon Mid Slope absolute pressure gauge"). Their recipe IDs (COSZO-BPR-O1, COSZO-OO-CZMID-APG).
