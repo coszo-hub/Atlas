@@ -1165,6 +1165,7 @@ export default {
         hits: (context.hits || []).map(publicHit),
         neighbors: context.neighbors || [],
         tool_hints: context.tool_hints || [],
+        ...(listed ? { sensors: list[0].rows.map((row) => row.sensor) } : {}),   // the map draws them
       }, 200, cors);
     } catch (error) {
       console.error("atlas answer failed", error instanceof Error ? error.message : "unknown");

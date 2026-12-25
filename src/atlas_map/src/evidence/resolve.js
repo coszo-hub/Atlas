@@ -2,6 +2,8 @@
 // numbered evidence out. `n` is the 1-based index into answer_citations, the numbers the answer cites as [n].
 //   located: sensors, sites, and DAS cables, each with a position (a cable's is a point on its route)
 //   documents: everything else (papers, pages, guides), listed as further reading
+//   A sensor-list answer ("where is tilt measured") cites one source and names many sensors, in response.sensors:
+//   each is located under a number of its own, after the citations'.
 //   events: the Axial quake-count route's hypocentres, when the Worker returns them
 //   count: that route's day and count, even when it returns no events (the deployed Worker before `events`)
 
@@ -25,9 +27,9 @@ const RECORD_KEYS = ["Instrument", "Canonical identifier", "Type", "Projects", "
 const cache = new WeakMap();
 function indexOf(bundle) {
   if (cache.has(bundle)) return cache.get(bundle);
-  const byInstrument = new Map(), byArcada = new Map(), byCode = new Map(), byUrl = new Map();
+  const byInstrument = new Map(), byArcada = new Map(), byCode = new Map(), byUrl = new Map(), byName = new Map();
   for (const s of bundle.sensors ?? []) {
-    byInstrument.set(s.instrumentId, s);
+    byInstrument.set(s.instrumentId, s); byName.set(s.name, s);
     if (s.arcadaId) byArcada.set(s.arcadaId, s);
     // Its own id and refdes, and every alias the corpus names it by (OOI's reference designator for a PI instrument,
     // an OBS's EarthScope station, a COSZO station's EarthScope name, which several of its instruments share).
@@ -60,7 +62,7 @@ function indexOf(bundle) {
       if (m && !(byNode.get(m[1].toUpperCase()) ?? []).includes(s)) byNode.set(m[1].toUpperCase(), [...(byNode.get(m[1].toUpperCase()) ?? []), s]);
     }
   }
-  const idx = { byInstrument, byArcada, byCode, byUrl, byNode, siteNames };
+  const idx = { byInstrument, byArcada, byCode, byUrl, byName, byNode, siteNames };
   cache.set(bundle, idx);
   return idx;
 }
@@ -148,7 +150,8 @@ function siteItem(site) {
 const describe = s => [[s.manufacturer, s.model].filter(Boolean).join(" "), s.type?.replaceAll("_", " ")].filter(Boolean).join(" · ");
 
 // The instrument's own code: the last part of its refdes (BOTPTA303) or EarthScope station (HYS12).
-const codeOf = s => (s.refdes ?? s.id).split("-").pop();
+// A number alone (FETCH-2504) says nothing, so it keeps its prefix.
+const codeOf = s => { const id = s.refdes ?? s.id, last = id.split("-").pop(); return /^\d+$/.test(last) ? id : last; };
 
 export function shortSite(label = "") {
   let s = label.split(" · ")[0].replace(/^Axial Seamount /, "Axial ").replace(/^Southern Hydrate Ridge/, "Hydrate Ridge")
@@ -252,6 +255,12 @@ export function resolveEvidence(response, bundle) {
     if (item) located.push({ n, ...item, title, excerpt, quote, sourceUrl: cite.url || null });
     else documents.push({ n, title, url: cite.url || null, excerpt, quote });
   });
+  let n = (response.answer_citations ?? []).length;
+  for (const { id, name } of response.sensors ?? []) {
+    const coded = (id && idx.byCode.get(id.toUpperCase())) || [], s = coded.find(x => x.name === name) ?? coded[0] ?? idx.byName.get(name);
+    const item = s && sensorItem(s, bundle);
+    if (item && !located.some(x => x.kind === item.kind && x.id === item.id)) located.push({ n: ++n, ...item, title: s.name, excerpt: [s.name, describe(s)].filter(Boolean).join(" · "), quote: false, sourceUrl: null });
+  }
   // Several sources on one cable or sensor (the six 2021 DAS routes) are one place on the map: each item names
   // the first of them, its lead, and the lead carries all their numbers.
   const first = new Map();

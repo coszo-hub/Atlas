@@ -27,7 +27,7 @@ const MEASURED = [
     null, "The CTDs also measure pressure and are not listed here."],
   ["ground motion (seismometers)", /\bseismomet\w*|\bseismic (?:stations?|sensors?|waves?|activity|data|signals?)\b|\bseismicity\b|\bground motion\b|\bearthquakes?\b|\baccelerom\w*|\bobs\b/i,
     (s) => /seismic|seismometer/.test(s.type) || /Accelerometer/.test(s.name)],
-  ["underwater sound (hydrophones)", /\bhydrophones?\b|\bunderwater sound\b|\bocean sound\b|\b(?:ocean|ambient|underwater) noise\b|\bacoustics?\b/i, (s) => /hydrophone/.test(s.type)],
+  ["underwater sound (hydrophones)", /\bhydrophones?\b|\bunderwater sound\b|\bocean sound\b|\b(?:ocean|ambient|underwater) noise\b|\bacoustics?\b(?! (?:rang|transponder|geode))/i, (s) => /hydrophone/.test(s.type)],
   ["currents, by the VEL3D point current meters", /\bvel3ds?\b|\b3-?d current|\bthree[- ]dimensional current/i, (s) => /VEL3D/.test(s.id) || s.type === "three dimensional current meter", "currents"],
   ["currents, by the ADCPs", /\badcps?\b|\bcurrent profil\w*/i, (s) => s.type === "adcp", "currents"],
   ["currents", /\b(?:ocean |water |bottom |deep )?currents?\b(?! (?:status|state))|\b(?:water|current) velocit\w*/i, (s) => /^(?:velocimeter|adcp|three dimensional current meter)$/.test(s.type)],
@@ -91,7 +91,7 @@ export function whereMeasuredHit(asked, live, list = SENSOR_LIST) {
     counts.set(now, (counts.get(now) || 0) + 1);
     const depth = / to /.test(s.depth) ? `profiles from ${s.depth} m` : s.depth ? `${s.depth} m` : "depth not recorded";
     const row = `- ${s.name}${s.id ? ` (${s.id})` : ""}; ${depth}; ${now}`;
-    rows.push({ key: (s.id || s.name.replace(`${site} `, "")).toLowerCase(), site, row });
+    rows.push({ key: (s.id || s.name.replace(`${site} `, "")).toLowerCase(), site, row, sensor: { id: s.id || s.nereus, name: s.name } });
     places.set(site, [...(places.get(site) || []), row]);
   }
   const text = [

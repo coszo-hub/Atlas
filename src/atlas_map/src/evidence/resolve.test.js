@@ -241,3 +241,14 @@ describe("resolveEvidence: any ID the corpus names an instrument by", () => {
     expect(r.documents[0]).toMatchObject({ n: 1, title });
   });
 });
+
+describe("resolveEvidence: a sensor-list answer", () => {
+  it("places every sensor listed, by its code or its name, numbered after the source", () => {
+    const b = { ...bundle }, [one, two] = b.sensors.filter(s => s.lat != null && s.refdes);
+    const ev = resolveEvidence({ answer: "Both are listed [1].", answer_citations: [{ id: "SENSOR-LIST", title: "RCA and COSZO sensor list", url: "https://coszo.org/atlas/" }], hits: [],
+      sensors: [{ id: one.refdes, name: "another name" }, { id: "", name: two.name }, { id: "", name: "not on the map" }] }, b);
+    expect(ev.located.map(x => [x.n, x.id])).toEqual([[2, one.id], [3, two.id]]);
+    expect(ev.documents.map(d => d.n)).toEqual([1]);
+    expect(tourOf(ev)).toHaveLength(2);
+  });
+});

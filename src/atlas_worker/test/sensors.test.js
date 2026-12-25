@@ -46,3 +46,15 @@ test("sensors an answer leaves out go after it", () => {
   assert.equal(leftOut(short, seismic), "");
   assert.match(leftOut(short.replace("- COBSO broadband seismometer and strong-motion package; 81 m; planned", ""), seismic), /Oregon Shelf COBSO/);
 });
+
+test("acoustic ranging transponders are not hydrophones", () => {
+  assert.deepEqual(whereMeasured("where are the acoustic ranging transponders at axial seamount").what, ["acoustic ranges"]);
+  assert.deepEqual(whereMeasured("Where are the acoustic transponders?").what, ["acoustic ranges"]);
+  assert.deepEqual(whereMeasured("Where are the acoustic sensors?").what, ["underwater sound (hydrophones)"]);
+});
+
+test("the listed sensors go with the answer, for the map", () => {
+  const { rows, count } = whereMeasuredHit(whereMeasured("where are the acoustic ranging transponders at axial seamount"), null);
+  assert.equal(count, 4);
+  assert.ok(rows.every(({ sensor }) => sensor.name && sensor.id !== undefined));
+});
