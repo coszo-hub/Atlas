@@ -1,1 +1,1 @@
-"""Local live-data gateway for the Cascadia Offshore Sensor Atlas."""
+"""Local live-data gateway for the Cascadia Offshore Geophysical Sensor Atlas."""

@@ -1,1 +1,1 @@
-"""Build the static data bundle for the Cascadia Offshore Sensor Atlas."""
+"""Build the static data bundle for the Cascadia Offshore Geophysical Sensor Atlas."""

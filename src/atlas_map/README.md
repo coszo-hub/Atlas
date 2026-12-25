@@ -1,4 +1,4 @@
-# Cascadia Offshore Sensor Atlas (website)
+# Cascadia Offshore Geophysical Sensor Atlas (website)
 
 ## Run locally
 
