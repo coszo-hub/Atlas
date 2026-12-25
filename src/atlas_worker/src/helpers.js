@@ -1102,7 +1102,9 @@ export function answerPrompt({ question, evidence, sources, mode, product = null
     : "";
   // A type list (typeRecords) is every instrument of the type at the place asked, already narrowed to it: Gemma, given
   // the ten VEL3Ds of "the Cascadia slope", listed the three whose site names say slope or Hydrate Ridge.
-  const inventoryInstruction = /\(instrument inventory\)/.test(evidence)
+  const inventoryInstruction = /^RCA and COSZO sensor list \(instrument inventory\)/m.test(evidence)
+    ? "The record titled \"RCA and COSZO sensor list\" is every sensor that measures what the question asks about, at the place it names: it is complete, so say nothing of missing or incomplete evidence. Open with how many there are, how many are operational now and the status time. Then, under a short heading for each site it lists, give every sensor once, in one line: its name, its reference designator or station code in parentheses (never called a serial number), its depth, and its status as the record gives it. Use the record's own counts, leave no sensor out and add none, and end with its note on what is not listed, if it has one."
+    : /\(instrument inventory\)/.test(evidence)
     ? `Records marked (instrument inventory) are every instrument of the asked type at the place the question asks about${isMarginQuestion(question)
       ? " (the Cascadia margin, slope and shelf alike: the Oregon Shelf, Outer Shelf, Offshore, Mid Slope, Slope Base and Southern Hydrate Ridge sites; Axial Seamount, on the Juan de Fuca Ridge, is not part of it)" : ""}. List every one of them, each by name and identifier with its site; say that one whose record says Planned is planned and not yet operating.`
     : "";

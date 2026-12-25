@@ -58,7 +58,7 @@ export async function highRateLive(now = Date.now(), probes = HIGH_RATE_PROBES) 
 }
 
 // Nereus's live summary, from the Worker's cache when it is under five minutes old.
-async function nereusLive(env, ctx) {
+export async function nereusLive(env, ctx) {
   const cache = typeof caches !== "undefined" ? caches.default : null;
   const key = new Request("https://rca-atlas.cache/v1/watch/live");
   const cached = cache && await cache.match(key);

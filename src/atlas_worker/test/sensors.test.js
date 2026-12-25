@@ -1,0 +1,48 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { leftOut, whereMeasured, whereMeasuredHit } from "../src/sensors.js";
+
+const count = (q, live = null) => whereMeasuredHit(whereMeasured(q), live).count;
+
+test("where is X measured: every sensor of the type, narrowed to the place asked", () => {
+  assert.equal(count("where are the dissolved oxygen measured"), 14);   // 13 and the MARUM CTD-DO
+  assert.equal(count("Which instruments measure dissolved oxygen?"), 14);
+  assert.equal(count("Where are the seismometers?"), 21);
+  assert.equal(count("Where are the ADCPs?"), 12);
+  assert.ok(count("Where is pressure measured?") > count("Where is absolute pressure measured?"));
+  assert.equal(count("Where is salinity measured at Slope Base?"), 4);
+  const margin = whereMeasuredHit(whereMeasured("Where on the Cascadia margin is temperature measured?"), null).text;
+  assert.match(margin, /on the Cascadia margin/);
+  assert.doesNotMatch(margin, /Axial/);
+});
+
+test("where is X measured: not a value, a time past, papers, data access or one instrument", () => {
+  for (const q of ["Where was the highest temperature measured?", "Where can I download oxygen data?", "Which papers measured pressure at Axial?",
+    "Where is AXCC1?", "Where beneath Axial's summit caldera is magma recharge focused between eruptions?", "How is pressure measured?", "Where are the sensors?",
+    "Where is the serial number of the oxygen sensors recorded?"]) {
+    assert.equal(whereMeasured(q), null, q);
+  }
+});
+
+test("each sensor's status is Nereus's now, and the list's with its day when Nereus is out of reach", () => {
+  const asked = whereMeasured("where is dissolved oxygen measured");
+  const live = { fetchedAt: "2026-12-25T01:02:00Z", instruments: { "RS03AXBS-LJ03A-12-DOSTAD301": { operational: "FAILED", check: "BAD" },
+    "CE02SHBP-LJ01D-06-DOSTAD106": { operational: "OPERATIONAL", check: "BAD" } } };
+  const now = whereMeasuredHit(asked, live).text;
+  assert.match(now, /live at 2026-12-25 01:02 UTC/);
+  assert.match(now, /DOSTAD301\); 2607 m; failed\n/);
+  assert.match(now, /DOSTAD106\); 80 m; operational, but no data arriving now/);
+  assert.match(now, /DOSTAD101\); 2906 m; operational on \d{4}-/);
+  assert.match(whereMeasuredHit(asked, null).text, /could not be reached just now: status is from the list of \d{4}-.*\n[^]*DOSTAD301\); 2607 m; operational\n/);
+});
+
+test("sensors an answer leaves out go after it", () => {
+  const hit = whereMeasuredHit(whereMeasured("where is tilt measured"), null);
+  assert.equal(leftOut(hit.text, hit), "");
+  const rest = leftOut(hit.text.replace(/RS03ECAL-MJ03E-06-BOTPTA302/g, ""), hit);
+  assert.match(rest, /^\*\*Also on the sensor list\*\*\n- .*BOTPTA302\).*Eastern Caldera$/);
+  const seismic = whereMeasuredHit(whereMeasured("Where are the seismometers?"), null);
+  const short = seismic.text.replace(/- Oregon (?:Mid Slope|Offshore|Outer Shelf|Shelf) /g, "- ");
+  assert.equal(leftOut(short, seismic), "");
+  assert.match(leftOut(short.replace("- COBSO broadband seismometer and strong-motion package; 81 m; planned", ""), seismic), /Oregon Shelf COBSO/);
+});

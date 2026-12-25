@@ -2,6 +2,7 @@
 // Browser requests contain only a question. The Worker fetches evidence itself
 // and returns stable corpus citations, never a Gemini key or Graph-RAG API key.
 
+import { leftOut, whereMeasured, whereMeasuredRecords } from "./sensors.js";
 import { RECIPE_COLLECTION, TASK_COLLECTION, taskRecipeIds, coszoSensorIds, withRangeNote, withoutOffRouteAccess, isAxialRecord, isCoszoRecord, isMarginQuestion, offMargin, marginAssets, codeModeAnswer, isNonGeophysicalRequest, NON_GEOPHYSICAL_ANSWER, withTestedScript, answerPrompt, axialDayWindow, evidencePackage, eventsInWindow, fullTextFor, interleave, isInstrumentInventoryQuestion, isDasOverview, DAS_EXPERIMENTS, locatedUntil, magnitudeFloor, isPaperUsageQuestion, asksForPapers, topicText, topicLeads, isAssetQuestion, assetChunkIds, stationDesignators, withStationName, isDataAccessQuestion, dataAccessSites, dataAccessInstruments, typeOnlyInstruments, isOrientationQuestion, orientationStations, placeStations, orientationForStations, distinctiveWords, instrumentSearch, instrumentCodes, questionCodes, askedPlace, placeDesignators, typeInventory, isStatusQuestion, statusSearch, askedType, instrumentKey, liveTargetOf, liveStatusHit, namedDas, paperKey, paperKeys, publicHit, questionParts, searchText, sourceKey, sourceKind, withPlaces, withRouteCitations, asksHys14Clock, hys14ClockRecord, hys14ClockNote, asksPrestIssues, prestIssuesRecord, namedCruises, asksCruiseDocuments, asksCruiseAssets, CRUISE_INDEX_CHUNK } from "./helpers.js";
 // Which OOI asset-management chunk holds which instrument, site, type, cruise year and depth band (written by
 // src/ooi_asset_management/build_asset_metadata.py).
@@ -1084,8 +1085,14 @@ export default {
         return response({ query, answer: codeModeAnswer(TASK_RECIPES), answer_model: "RCA Atlas code recipes", answer_citations: [],
           hits: [], neighbors: [], tool_hints: [] }, 200, cors);
       }
-      const placed = !context.papers?.length && !context.assets?.length && placeDesignators(query, INSTRUMENT_IDS);
-      const inventory = !context.papers?.length && !placed?.length && typeInventory(query);
+      // "Where is dissolved oxygen measured?": the sensor list is the evidence, whole, with each sensor's status now. It
+      // stands ahead of the asset records, which such a question also matches: they lack the status and the planned sensors.
+      const where = !code && !context.access?.length && !context.cruise?.length && !context.orientation?.length && whereMeasured(query);
+      const list = where ? await whereMeasuredRecords(where, env, ctx) : [];
+      const listed = list.length > 0;
+      if (listed) Object.assign(context, { inventory: list, hits: [], neighbors: [], links: [], papers: [], assets: [] });
+      const placed = !listed && !context.papers?.length && !context.assets?.length && placeDesignators(query, INSTRUMENT_IDS);
+      const inventory = !listed && !context.papers?.length && !placed?.length && typeInventory(query);
       if (placed?.length) context.inventory = await placeRecords(placed, query, env);
       else if (inventory) context.inventory = await typeRecords(inventory, env);
       // The Cascadia margin is not Axial Seamount: its records give way in the assets and the main results too.
@@ -1146,6 +1153,7 @@ export default {
         }, 200, cors);
       }
       const generated = await generateAnswer(query, context, env, requestedModel);
+      if (listed) appendix = leftOut(generated.answer, list[0]);
       const answer = task ? withTestedScript(generated.answer, task.text) : appendix ? `${generated.answer}\n\n${appendix}` : generated.answer;
       // Code or a route for HYS14's seismometer data in its timing error's window ends by saying so, and to use Chronfix.
       const clockNote = context.access?.length ? hys14ClockNote(query) : "";
