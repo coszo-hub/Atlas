@@ -46,6 +46,34 @@
         "statusAsOf": "2015-08-23"
       },
       "reason": "SCPR unit 001 was released to the surface on 23 August 2015 (Sasagawa et al., 2016); no Nereus snapshot covers it."
+    },
+    {
+      "match": {
+        "id": [
+          "FETCH-2502",
+          "FETCH-2503",
+          "FETCH-2504"
+        ]
+      },
+      "set": {
+        "status": "OPERATIONAL",
+        "statusSource": "AxialFetch (Maleen Kidiwela)",
+        "statusAsOf": "2026-12-24"
+      },
+      "reason": "The FETCH Northern, Western and Eastern stations are deployed and their data are retrieved in real time through the Central Caldera dunker, which listens to all three and sends the data ashore on the cable (Maleen Kidiwela, 24 December 2026). The live data are not in ERDDAP or Nereus."
+    },
+    {
+      "match": {
+        "id": [
+          "RS03CCAL-MJ03F-08-FETCHA301"
+        ]
+      },
+      "set": {
+        "status": "RECOVERED",
+        "statusSource": "AxialFetch (Maleen Kidiwela)",
+        "statusAsOf": "2026-12-25"
+      },
+      "reason": "FETCHA301 was recovered and replaced by the Central Caldera dunker, which is not a FETCH: it only listens to the FETCH Northern, Western and Eastern stations (Maleen Kidiwela, 25 December 2026)."
     }
   ]
 }

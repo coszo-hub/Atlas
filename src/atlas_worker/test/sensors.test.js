@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { leftOut, whereMeasured, whereMeasuredHit } from "../src/sensors.js";
+import { leftOut, whereMeasured, whereMeasuredHit, withSummary } from "../src/sensors.js";
 
 const count = (q, live = null) => whereMeasuredHit(whereMeasured(q), live).count;
 
@@ -57,4 +57,17 @@ test("the listed sensors go with the answer, for the map", () => {
   const { rows, count } = whereMeasuredHit(whereMeasured("where are the acoustic ranging transponders at axial seamount"), null);
   assert.equal(count, 4);
   assert.ok(rows.every(({ sensor }) => sensor.name && sensor.id !== undefined));
+});
+
+test("the answer opens with the list's own counts, whatever the model wrote", () => {
+  const live = { fetchedAt: "2026-12-25T07:26:00Z", instruments: { "RS03CCAL-MJ03F-08-FETCHA301": { operational: "RECOVERED" } } };
+  const hit = whereMeasuredHit(whereMeasured("where are the acoustic ranging transponders at axial seamount"), live);
+  const says = "There are 4 sensors at Axial Seamount that record acoustic ranges: 3 operational, 1 recovered. Status is from Nereus, checked at 2026-12-25 07:26 UTC; 3 of them are not on Nereus, and that status is from the operator [1].";
+  assert.equal(hit.summary, says);
+  const list = "Axial Seamount Central Caldera\n- Central Caldera Acoustic Transponders [1]";
+  assert.equal(withSummary(`There are 4, 1 of which is live [1].\n\n${list}`, hit), `${says}\n\n${list}`);
+  assert.equal(withSummary(`**${list.replace("\n", "**\n")}`, hit), `${says}\n\n**${list.replace("\n", "**\n")}`);
+  assert.doesNotMatch(whereMeasuredHit(whereMeasured("where is tilt measured"), live).summary, /operator/);
+  assert.match(hit.text, /\(2503\); depth not recorded; operational, data in real time through the Central Caldera dunker and the cable, but not in ERDDAP or Nereus/);
+  assert.match(hit.text, /FETCHA301\); 1527 m; recovered[^\n]*, replaced by the Central Caldera dunker, which is not a FETCH/);
 });

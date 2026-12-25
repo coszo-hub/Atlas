@@ -76,7 +76,7 @@ const at = (iso) => String(iso || "").slice(0, 16).replace("T", " ");
 
 // The evidence record: the sensors by place, each with its depth and its status.
 export function whereMeasuredHit(asked, live, list = SENSOR_LIST) {
-  const sensors = list.sensors.map(([region, site, name, type, id, nereus, depth, status]) => ({ region, site, type, id, nereus, depth, status,
+  const sensors = list.sensors.map(([region, site, name, type, id, nereus, depth, status, note]) => ({ region, site, type, id, nereus, depth, status, note,
     name: /BOTPT/.test(id) && !/tilt/.test(name) ? `${name} and Tilt` : name })).filter(asked.has);
   const state = (s) => {
     const now = live?.instruments?.[s.nereus];
@@ -90,7 +90,7 @@ export function whereMeasuredHit(asked, live, list = SENSOR_LIST) {
     const now = state(s), site = /^O\d/.test(s.site) ? `Bottom pressure recorder site ${s.site}` : s.site || "Location not recorded";
     counts.set(now, (counts.get(now) || 0) + 1);
     const depth = / to /.test(s.depth) ? `profiles from ${s.depth} m` : s.depth ? `${s.depth} m` : "depth not recorded";
-    const row = `- ${s.name}${s.id ? ` (${s.id})` : ""}; ${depth}; ${now}`;
+    const row = `- ${s.name}${s.id ? ` (${s.id})` : ""}; ${depth}; ${now}${s.note ? `, ${s.note}` : ""}`;
     rows.push({ key: (s.id || s.name.replace(`${site} `, "")).toLowerCase(), site, row, sensor: { id: s.id || s.nereus, name: s.name } });
     places.set(site, [...(places.get(site) || []), row]);
   }
@@ -101,8 +101,26 @@ export function whereMeasuredHit(asked, live, list = SENSOR_LIST) {
     ...[...places].map(([site, lines]) => `\n${site}:\n${lines.join("\n")}`),
     others.length ? `\nNamed in documents but not tracked by Nereus, so not counted: ${others.map((s) => `${s.name} (${s.id})`).join("; ")}.` : "",
   ].filter(Boolean).join("\n");
+  const states = [...counts].sort((a, b) => b[1] - a[1]).map(([s, n]) => `${n} ${s}`);
+  const untracked = listed.filter((s) => s.note && !s.nereus).length;
+  const one = listed.length === 1, where = asked.margin ? " on the Cascadia margin" : asked.place ? ` at ${placeName(asked.place)}` : "";
+  const summary = `There ${one ? "is 1 sensor" : `are ${listed.length} sensors`}${where} that ${one ? "records" : "record"} ${asked.what.join(" or ")}: ${states.join(", ")}. `
+    + (live ? `Status is from Nereus, checked at ${at(live.fetchedAt)} UTC` : `Nereus could not be reached just now, so status is from the list of ${list.day}`)
+    + `${untracked ? `; ${untracked} of them ${untracked === 1 ? "is" : "are"} not on Nereus, and that status is from the operator` : ""} [1].`;
   return { chunk_id: "SENSOR-LIST", collection_id: "sensor_list", title: "RCA and COSZO sensor list", text, inventory: true, sensorList: true,
-    count: listed.length, rows, citations: [{ source_id: "SENSOR-LIST", title: "RCA and COSZO sensor list, with Nereus's live status", url: "https://coszo.org/atlas/" }] };
+    count: listed.length, rows, summary, sites: [...places.keys()], citations: [{ source_id: "SENSOR-LIST", title: "RCA and COSZO sensor list, with Nereus's live status", url: "https://coszo.org/atlas/" }] };
+}
+
+const placeName = (place) => (/^axial$/i.test(place) ? "Axial Seamount" : /^(?:ashes|shr)$/i.test(place) ? place.toUpperCase()
+  : /^caldera$/i.test(place) ? "Axial's caldera" : place.replace(/\b[a-z]/g, (c) => c.toUpperCase()));
+
+// The answer opens with the list's own counts: a model writing them called a recovered station's list "1 live", from
+// "live at 07:26 UTC". What it wrote before the first site's heading or first sensor goes.
+export function withSummary(answer, hit) {
+  const plain = (line) => line.replace(/[#*_:]|\[[\d,\s–-]+\]/g, "").trim().toLowerCase();
+  const sites = new Set(hit.sites.map(plain)), lines = String(answer || "").split("\n");
+  const start = lines.findIndex((line) => sites.has(plain(line)) || /^\s*[-*•]\s/.test(line));
+  return `${hit.summary}\n\n${(start < 0 ? lines : lines.slice(start)).join("\n").trim()}`;
 }
 
 // The list's sensors an answer left out, to go after it: a long list written by the model can lose some.

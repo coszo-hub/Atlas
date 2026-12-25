@@ -94,7 +94,9 @@ class SensorRecordTest(unittest.TestCase):
         self.assertEqual([f["set"] for f in moved], [{"lat": 45.8168, "lon": -129.754}, {"lat": 44.5101, "lon": -125.3899}])
         self.assertTrue(all(f["match"]["lat"] for f in moved))     # a sensor with no position is not given one
         self.assertEqual([(f["match"], f["set"]["status"]) for f in fixes if "status" in f["set"]],
-                         [({"id": ["SCPR-UNIT001-2013"]}, "RECOVERED")])
+                         [({"id": ["SCPR-UNIT001-2013"]}, "RECOVERED"),
+                          ({"id": ["FETCH-2502", "FETCH-2503", "FETCH-2504"]}, "OPERATIONAL"),
+                          ({"id": ["RS03CCAL-MJ03F-08-FETCHA301"]}, "RECOVERED")])
 
 
 if __name__ == "__main__":
