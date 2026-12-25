@@ -25,7 +25,7 @@ const vert = `
     gl_Position = projectionMatrix * viewMatrix * wp;
   }`;
 const frag = `
-  uniform float uMode, uFlat, uLines, uMute, uInterval;
+  uniform float uMode, uFlat, uLines, uMute, uInterval, uLight;   // uLight: 0 the dark look, 1 the light one
   uniform vec4 uHoleA, uHoleB; uniform float uHoles;
   uniform vec4 uHoleC; uniform float uHoleCOn; uniform vec4 uClip; uniform float uClipOn;
   uniform float uSee; uniform vec3 uGlass;   // subsurface view: the seafloor turns to glass within uGlass (x, z, radius)
@@ -33,6 +33,8 @@ const frag = `
   vec3 depthRamp(float d) {
     vec3 c0 = vec3(0.86, 0.86, 0.80), c1 = vec3(0.62, 0.71, 0.69), c2 = vec3(0.38, 0.51, 0.53),
          c3 = vec3(0.21, 0.31, 0.35), c4 = vec3(0.12, 0.16, 0.19);
+    c0 = mix(c0, vec3(0.96, 0.95, 0.90), uLight); c1 = mix(c1, vec3(0.80, 0.86, 0.84), uLight); c2 = mix(c2, vec3(0.60, 0.72, 0.75), uLight);
+    c3 = mix(c3, vec3(0.44, 0.57, 0.63), uLight); c4 = mix(c4, vec3(0.32, 0.43, 0.51), uLight);
     if (d < 700.0) return mix(c0, c1, d / 700.0);
     if (d < 2000.0) return mix(c1, c2, (d - 700.0) / 1300.0);
     if (d < 3000.0) return mix(c2, c3, (d - 2000.0) / 1000.0);
@@ -51,24 +53,27 @@ const frag = `
     if (glass > 0.01 && vHidden > 0.0) discard;
     vec3 n = normalize(vN);
     float shade = clamp(dot(n, normalize(vec3(-0.8, 1.0, -0.9))), 0.0, 1.0);
-    float hill = mix(0.38, 1.1, shade);
+    float hill = mix(mix(0.38, 1.1, shade), mix(0.6, 1.08, shade), uLight);
     float depth = -vElev;
     vec3 base;
     if (vElev > 0.0) base = uMode < 0.5 ? mix(vec3(0.44, 0.43, 0.40), vec3(0.60, 0.59, 0.55), clamp(vElev / 900.0, 0.0, 1.0)) : vec3(0.36);
     else if (uMode < 0.5) base = depthRamp(depth);
-    else base = vec3(mix(0.70, 0.16, clamp(depth / 4800.0, 0.0, 1.0)));
+    else base = vec3(mix(mix(0.70, 0.16, clamp(depth / 4800.0, 0.0, 1.0)), mix(0.94, 0.45, clamp(depth / 4800.0, 0.0, 1.0)), uLight));
+    if (vElev > 0.0) base = mix(base, uMode < 0.5 ? mix(vec3(0.80, 0.79, 0.74), vec3(0.92, 0.91, 0.87), clamp(vElev / 900.0, 0.0, 1.0)) : vec3(0.80), uLight);
     vec3 col = base * hill;
     float minor = contour(uInterval, 1.0), major = contour(uInterval * 5.0, 1.5);
     float coast = step(-80.0, vElev) * step(vElev, 80.0) * contour(160.0, 1.8);
     col = mix(col, col * 0.62, (0.18 * minor + 0.4 * major) * (1.0 - uLines));
     vec3 lineCol = uMode < 0.5 ? mix(base, vec3(1.0), 0.35) : vec3(0.88);
+    lineCol = mix(lineCol, uMode < 0.5 ? base * 0.5 : vec3(0.25), uLight);
     vec3 lineFill = (vec3(0.085) + base * 0.07) * mix(1.0, mix(0.55, 1.6, shade), 1.0 - uFlat);
-    lineFill = mix(lineFill, lineCol * 0.6, minor * 0.5);
+    lineFill = mix(lineFill, (vec3(0.90) + base * 0.07) * mix(1.0, mix(0.86, 1.03, shade), 1.0 - uFlat), uLight);
+    lineFill = mix(lineFill, mix(lineCol * 0.6, lineCol * 1.4, uLight), minor * 0.5);
     lineFill = mix(lineFill, lineCol, major * 0.9);
     col = mix(col, lineFill, uLines);
-    col = mix(col, vec3(0.93, 0.91, 0.86), coast * mix(0.5, 0.9, uLines));
+    col = mix(col, mix(vec3(0.93, 0.91, 0.86), vec3(0.27, 0.29, 0.30), uLight), coast * mix(0.5, 0.9, uLines));
     float lum = dot(col, vec3(0.299, 0.587, 0.114));
-    col = mix(col, vec3(lum) * 0.5, uMute * 0.8);
+    col = mix(col, mix(vec3(lum) * 0.5, mix(vec3(lum), vec3(0.96), 0.5), uLight), uMute * 0.8);
     // Over Axial's subsurface the seafloor turns to glass; its contours stay more opaque, so the surface still reads.
     gl_FragColor = vec4(col, 1.0 - glass * (1.0 - mix(0.35, 0.8, max(0.5 * minor, major))));
   }`;
@@ -79,7 +84,7 @@ const EMPTY = new THREE.DataTexture(new Uint8Array([0]), 1, 1, THREE.RedFormat);
 export function terrainMaterial(U, interval, holes, extra = {}) {
   return new THREE.ShaderMaterial({
     vertexShader: vert, fragmentShader: frag,
-    uniforms: { uExag: U.exag, uFlat: U.flat, uLines: U.lines, uMode: U.mode, uMute: U.mute,
+    uniforms: { uExag: U.exag, uFlat: U.flat, uLines: U.lines, uMode: U.mode, uMute: U.mute, uLight: U.light ?? { value: 0 },
       uInterval: { value: interval }, uHoles: { value: holes ? 1 : 0 }, uHoleA: { value: U.holeA }, uHoleB: { value: U.holeB },
       uHoleC: { value: extra.holeC ?? new THREE.Vector4() }, uHoleCOn: { value: extra.holeC ? 1 : 0 },
       uClip: { value: extra.clip ?? new THREE.Vector4() }, uClipOn: { value: extra.clip ? 1 : 0 },

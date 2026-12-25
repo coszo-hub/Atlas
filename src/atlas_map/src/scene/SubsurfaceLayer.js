@@ -4,6 +4,7 @@ import { LineGeometry } from "three/examples/jsm/lines/LineGeometry.js";
 import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
 import { toX, toZ } from "./geo.js";
 import { FAULT_COLORS, FAULT_TYPES, countBefore, glassWindow, joinQuakes, months, quakeArrays, realtimeArrays, surfaceArrays } from "./subsurface.js";
+import { inkHex, setGlow } from "../theme.js";
 import { atlasUrl } from "../data/bundle.js";
 
 // Each layer draws twice. The plain pass goes first (quakes writing depth, then the translucent surfaces), and the
@@ -30,14 +31,14 @@ const quakeVert = `
     gl_PointSize = (vAge < 0.0 || uShow < 0.01) ? 0.0 : uPx * size * mix(2.0, 3.4, fresh) * clamp(14.0 / -mv.z, 0.8, 2.0);
   }`;
 const quakeFrag = `
-  uniform float uShow, uGhost, uHistory, uByFault;
+  uniform float uShow, uGhost, uHistory, uByFault, uLight;
   uniform vec3 uFault[4];
   varying float vAge; varying float vFault;
   void main() {
     if (vAge < 0.0) discard;
     if (length(gl_PointCoord - 0.5) > 0.5) discard;
     float fresh = 1.0 - smoothstep(0.0, 60.0, vAge);
-    vec3 col = mix(vec3(0.66, 0.65, 0.61), vec3(1.0, 0.80, 0.52), fresh);
+    vec3 col = mix(mix(vec3(0.66, 0.65, 0.61), vec3(0.36, 0.35, 0.32), uLight), mix(vec3(1.0, 0.80, 0.52), vec3(0.80, 0.42, 0.04), uLight), fresh);
     float a = mix(0.55, 1.0, fresh);
     if (uByFault > 0.5) {   // by faulting type; earthquakes with no mechanism recede
       int k = int(vFault + 0.5) - 1;
@@ -103,7 +104,7 @@ export class SubsurfaceLayer {
     this.faultCounts = { none: 0, ...Object.fromEntries([...FAULT_TYPES].map(t => [t, 0])) };   // earthquakes of each type
     for (const f of q.fault) this.faultCounts[f > 0 ? FAULT_TYPES[f - 1] : "none"] += 1;
     this.byFault = { value: 0 };   // 1: colour by faulting type (setColorBy)
-    const faultColors = { value: [...FAULT_TYPES].map(t => new THREE.Color(FAULT_COLORS[t])) };
+    this.faultColors = { value: [...FAULT_TYPES].map(t => new THREE.Color(FAULT_COLORS[t])) };
     this.unrest = u && { ...u, buffer: undefined };
     this.day0 = eq.day0; this.days = q.day; this.months = months(eq.day0, q.day[q.day.length - 1]);
     this.window = glassWindow(data);
@@ -124,11 +125,12 @@ export class SubsurfaceLayer {
         vertexShader: quakeVert, fragmentShader: quakeFrag, transparent: true, depthWrite: !ghost,
         depthFunc: ghost ? THREE.GreaterDepth : THREE.LessEqualDepth,
         uniforms: { uExag: U.exag, uFlat: U.flat, uThrough: this.through, uShow: U.see, uGhost: { value: alpha }, uHistory: this.history,
-                    uByFault: this.byFault, uFault: faultColors,
+                    uByFault: this.byFault, uFault: this.faultColors, uLight: U.light,
                     uPx: { value: Math.min(devicePixelRatio, 2) } },
       })), ghost ? ORDER.ghost : ORDER.quakes);
     }
 
+    this.wallColor = { value: new THREE.Vector3(...SURFACE_STYLE.wall.color) };
     for (const s of data.surfaces) {
       const a = surfaceArrays(s), sg = new THREE.BufferGeometry(), st = SURFACE_STYLE[s.key] ?? SURFACE_STYLE.wall;
       sg.setAttribute("position", new THREE.BufferAttribute(a.positions, 3));
@@ -138,7 +140,7 @@ export class SubsurfaceLayer {
         add(new THREE.Mesh(sg, new THREE.ShaderMaterial({
           vertexShader: surfVert, fragmentShader: surfFrag, transparent: true, depthWrite: false, side: THREE.DoubleSide,
           depthFunc: ghost ? THREE.GreaterDepth : THREE.LessEqualDepth,
-          uniforms: { uExag: U.exag, uFlat: U.flat, uShow: U.see, uGhost: { value: alpha }, uColor: { value: new THREE.Vector3(...st.color) },
+          uniforms: { uExag: U.exag, uFlat: U.flat, uShow: U.see, uGhost: { value: alpha }, uColor: st === SURFACE_STYLE.wall ? this.wallColor : { value: new THREE.Vector3(...st.color) },
                       uFill: { value: st.fill }, uLine: { value: st.line } },
         })), ghost ? ORDER.ghost : ORDER.surface);
       }
@@ -152,6 +154,12 @@ export class SubsurfaceLayer {
   // Cumulative count through the end of month i.
   countThrough(i) { return countBefore(this.days, this.months[i].end); }
   setThrough(i) { this.through.value = this.months[i].end; }
+  // The rim, the wall faults and the faulting colours in one theme (theme.js); the earthquakes by time follow U.light.
+  setTheme(theme) {
+    this.rimMat.color.set(inkHex("#ecebe6", theme));
+    this.wallColor.value.set(...(theme === "light" ? [0.30, 0.30, 0.28] : SURFACE_STYLE.wall.color));
+    [...FAULT_TYPES].forEach((t, i) => setGlow(this.faultColors.value[i], FAULT_COLORS[t], theme));
+  }
   setColorBy(by) { this.byFault.value = by === "fault" ? 1 : 0; }
 
   // Once a frame: e converts meters to world units; elevAt drapes the rim.

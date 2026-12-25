@@ -21,6 +21,16 @@ describe("SensorDetail", () => {
     expect(screen.getByRole("link", { name: "OOI Data Explorer" })).toBeInTheDocument();
     expect(screen.getByText(/Its data are on OOI's sites; see Get this data\./)).toBeInTheDocument();
   });
+  it("a non-geophysical instrument's card has a box pointing to OOI's data page; a geophysical one's has none", () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ variables: [], coverage: {} }) })));
+    const ctd = b.sensorById["base-ctd"];
+    const { unmount } = render(<SensorDetail sensor={{ ...ctd, type: "dissolved_oxygen" }} bundle={b} onBack={() => {}} />);
+    expect(screen.getByRole("note")).toHaveTextContent("Non-geophysical instrument. Please refer to the Ocean Observatories Initiative data page.");
+    expect(screen.getByRole("link", { name: "Ocean Observatories Initiative data page" })).toHaveAttribute("href", "https://oceanobservatories.org/data-access/");
+    unmount();
+    render(<SensorDetail sensor={ctd} bundle={b} onBack={() => {}} />);
+    expect(screen.queryByRole("note")).toBeNull();
+  });
   it("shows live status from the gateway", async () => {
     vi.stubGlobal("fetch", vi.fn(async url => ({ ok: true, status: 200, json: async () =>
       String(url).includes("/status/") ? { refdes: "R", status: "OPERATIONAL", data: { code: "OK", checkedAt: "2026-09-23T11:58:00Z" }, evidenceMode: "live", source: "Nereus" }

@@ -1,4 +1,5 @@
 :root { --watch-red: #d03b3b; --watch-purple: #a56ee8; --watch-yellow: #e0b13a; --watch-ok: #6f6d66; }
+:root[data-theme="light"] { --watch-red: #c22f2f; --watch-purple: #7d45c4; --watch-yellow: #946a00; }
 /* A problem: an italic X in its colour, not a dot. */
 .watch-x { display: inline-block; width: 8px; margin-right: 7px; flex: none; text-align: center; font-style: italic; font-weight: 700;
   font-size: 12px; line-height: 1; color: var(--watch-red); }
@@ -25,4 +26,4 @@
 /* The Watcher's beam tags (WatchLayer), over the map like the evidence layer's. */
 #atlas-watch { position: fixed; inset: 0; pointer-events: none; z-index: 3; overflow: hidden; }
 #atlas-watch > div { position: absolute; left: 0; top: 0; will-change: transform; transition: opacity 180ms ease; }
-.watch-tag > span { min-width: 9px; text-align: center; }
+.watch-tag > span { color: #121211; min-width: 9px; text-align: center; }

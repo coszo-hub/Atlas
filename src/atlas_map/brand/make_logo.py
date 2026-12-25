@@ -1,7 +1,7 @@
 """The atlas logo in the sizes the map uses, from brand/atlas-logo.png (the ring and the word "Atlas").
 
 The map's panels are dark, where the logo's navy lettering would all but vanish, so the header's copy keeps the
-gradient ring as it is and draws the lettering in the panels' text colour (--text-primary). The browser icons
+gradient ring as it is and draws the lettering in the panels' text colour (--text-primary), once for each theme. The browser icons
 keep the original colours on a white tile, since the navy lettering would vanish on a dark tab bar; the tile is
 rounded for tabs and square for iOS, which rounds home-screen icons itself.
 
@@ -13,7 +13,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 HERE = Path(__file__).resolve().parent
-TEXT_PRIMARY = (0xEC, 0xEB, 0xE6)
+TEXT_PRIMARY = {"dark": (0xEC, 0xEB, 0xE6), "light": (0x1C, 0x1B, 0x19)}
 LETTERING_MAX = 120   # the lettering's brightest channel is 40-80, the ring's 150 or more
 
 
@@ -30,8 +30,9 @@ def main() -> None:
     logo = square(Image.open(HERE / "atlas-logo.png").convert("RGBA"))
     a = np.asarray(logo).copy()
     lettering = (a[..., 3] > 0) & (a[..., :3].max(-1) < LETTERING_MAX)
-    a[lettering, :3] = TEXT_PRIMARY
-    Image.fromarray(a).resize((192, 192), Image.LANCZOS).save(HERE.parent / "src/assets/atlas-logo-dark.png", optimize=True)
+    for theme, color in TEXT_PRIMARY.items():
+        a[lettering, :3] = color
+        Image.fromarray(a).resize((192, 192), Image.LANCZOS).save(HERE.parent / f"src/assets/atlas-logo-{theme}.png", optimize=True)
 
     out = HERE.parent / "public/brand"
     out.mkdir(exist_ok=True)

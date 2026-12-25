@@ -2,10 +2,11 @@ import Glyph from "../ui/Glyph.jsx";
 import GetThisData from "./GetThisData.jsx";
 import LiveData from "./live/LiveData.jsx";
 import { fmtDepth, fmtRange, safeHref } from "../data/format.js";
+import { isNonGeophysical, OOI_DATA_URL } from "../data/geophysical.js";
 import SensorStatus from "../watch/SensorStatus.jsx";
 
 // `backLabel` names where the back control returns (a site, or the unplaced list); it defaults to the sensor's site.
-// One order, each kind of information once: what it is; its status (SensorStatus); its data; how to get them; sources.
+// One order, each kind of information once: what it is (and whether it is off the geophysical list); its status (SensorStatus); its data; how to get them; sources.
 export default function SensorDetail({ sensor, bundle, onBack, backLabel }) {
   const fam = bundle.familyByKey[sensor.family];
   const hasLive = sensor.access.some(a => ["erddap", "earthscope", "scpr_hourly", "pi_portal"].includes(a.kind));
@@ -16,6 +17,9 @@ export default function SensorDetail({ sensor, bundle, onBack, backLabel }) {
       <div className="meta mono">{sensor.type.replaceAll("_", " ")} · {sensor.depthRange ? fmtRange(...sensor.depthRange) : fmtDepth(sensor.depth)}
         {sensor.manufacturer ? ` · ${sensor.manufacturer}${sensor.model ? " " + sensor.model : ""}` : ""}</div>
       {sensor.lat == null && <div className="meta">No recorded position, so it is not drawn on the map.</div>}
+      {isNonGeophysical(sensor) && (
+        <p className="non-geophysical" role="note"><b>Non-geophysical instrument.</b> Please refer to the{" "}
+          <a href={OOI_DATA_URL} target="_blank" rel="noreferrer">Ocean Observatories Initiative data page</a>.</p>)}
       <h3 className="status-head">Status</h3>
       <SensorStatus sensor={sensor} manifest={bundle.manifest} />
       {hasLive ? <LiveData sensor={sensor} /> :

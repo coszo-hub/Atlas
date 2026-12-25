@@ -4,6 +4,7 @@ import { resolveEvidence, tourOf } from "../evidence/resolve.js";
 import { MinButton } from "../ui/Minimize.jsx";
 import { MODELS, askAtlas, modelLabel } from "./askApi.js";
 import { parseAnswer } from "./answerText.js";
+import { ink } from "../theme.js";
 import "./ask.css";
 import { safeHref } from "../data/format.js";
 
@@ -184,14 +185,14 @@ function Entry({ e, shown, hl, activeN, tour, onShow, onHover, onSelect, onStep,
     if (to) {
       // A range ([1-15]) is one superscript that stands for its first number (the first on the map, if any is).
       const ns = Array.from({ length: to - n + 1 }, (_, k) => n + k), lead = ns.find(k => !byN.get(k).doc) ?? n, it = byN.get(lead);
-      return <sup key={i}><button className={`cite${live && ns.includes(hl) ? " on" : ""}`} style={{ "--c": it.doc ? DOC_COLOR : it.color }}
+      return <sup key={i}><button className={`cite${live && ns.includes(hl) ? " on" : ""}`} style={{ "--c": ink(it.doc ? DOC_COLOR : it.color) }}
         aria-label={`Sources ${n}–${to}: ${it.label ?? it.title} and others`} onMouseEnter={() => hover(lead)} onMouseLeave={() => hover(null)}
         onClick={() => live && !it.doc && onSelect(lead)}>{n}–{to}</button></sup>;
     }
     const it = byN.get(n), on = live && hl === n;
-    if (it.doc) return <sup key={i}><a className={`cite${on ? " on" : ""}`} style={{ "--c": DOC_COLOR }} href={safeHref(it.url)} target="_blank" rel="noreferrer"
+    if (it.doc) return <sup key={i}><a className={`cite${on ? " on" : ""}`} style={{ "--c": ink(DOC_COLOR) }} href={safeHref(it.url)} target="_blank" rel="noreferrer"
       aria-label={`Source ${n}: ${it.title}`} onMouseEnter={() => hover(n)} onMouseLeave={() => hover(null)}>{n}</a></sup>;
-    return <sup key={i}><button className={`cite${on ? " on" : ""}`} style={{ "--c": it.color }} aria-label={`Source ${n}: ${it.label}`}
+    return <sup key={i}><button className={`cite${on ? " on" : ""}`} style={{ "--c": ink(it.color) }} aria-label={`Source ${n}: ${it.label}`}
       onMouseEnter={() => hover(n)} onMouseLeave={() => hover(null)} onClick={() => live && onSelect(n)}>{n}</button></sup>;
   };
   // A run of citations stays on one line (buttons are atomic inlines, so the line could break between them).
@@ -206,7 +207,7 @@ function Entry({ e, shown, hl, activeN, tour, onShow, onHover, onSelect, onStep,
     const on = live && ns.includes(hl), active = live && ns.includes(activeN);
     return (
       <Fragment key={n}>
-        <tr className={`${on ? "on" : ""}${active ? " active" : ""}`} style={{ "--c": color }} tabIndex={live ? 0 : -1}
+        <tr className={`${on ? "on" : ""}${active ? " active" : ""}`} style={{ "--c": ink(color) }} tabIndex={live ? 0 : -1}
           onMouseEnter={() => hover(n)} onMouseLeave={() => hover(null)} onClick={() => live && onSelect(n)}
           onKeyDown={k => { if (live && (k.key === "Enter" || k.key === " ")) { k.preventDefault(); onSelect(n); } }}>
           <td className="i">{numbers(ns)}</td>{cells}

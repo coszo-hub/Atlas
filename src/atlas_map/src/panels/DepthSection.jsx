@@ -1,3 +1,4 @@
+import { ink } from "../theme.js";
 import { useMemo, useState } from "react";
 import { depthScale, layout, profile } from "./crossSection.js";
 import { fmtDepth, fmtRange, statusGroup, statusLabel } from "../data/format.js";
@@ -35,11 +36,11 @@ export default function DepthSection({ site, bundle, elevAt, onSensor }) {
                onMouseEnter={() => setHover(p.id)} onMouseLeave={() => setHover(null)} onClick={() => onSensor(p.id)}>
               <rect className="hit" x={x - hitW / 2} width={hitW}
                 y={p.y2 != null ? p.y - HIT.pad : p.y - HIT.tall / 2} height={p.y2 != null ? p.y2 - p.y + 2 * HIT.pad : HIT.tall} />
-              {p.y2 != null && <line x1={x} x2={x} y1={p.y} y2={p.y2} stroke={fam.color} strokeWidth="3" opacity={g === "offline" ? 0.3 : 0.9} />}
+              {p.y2 != null && <line x1={x} x2={x} y1={p.y} y2={p.y2} stroke={ink(fam.color)} strokeWidth="3" opacity={g === "offline" ? 0.3 : 0.9} />}
               {/* The family glyph (not just its color) marks the sensor; status shows as fill, dash and fade. */}
               <svg className="mark" x={x - MARK / 2} y={p.y - MARK / 2} width={MARK} height={MARK} viewBox="0 0 12 12" overflow="visible" opacity={g === "offline" ? 0.3 : 1}>
-                <g stroke={fam.color} strokeWidth="1.6" strokeDasharray={g === "unknown" ? "2 1.5" : undefined}>
-                  {SHAPES[fam.glyph](g === "planned" || g === "unknown" ? "none" : fam.color)}</g>
+                <g stroke={ink(fam.color)} strokeWidth="1.6" strokeDasharray={g === "unknown" ? "2 1.5" : undefined}>
+                  {SHAPES[fam.glyph](g === "planned" || g === "unknown" ? "none" : ink(fam.color))}</g>
               </svg>
             </g>
           );

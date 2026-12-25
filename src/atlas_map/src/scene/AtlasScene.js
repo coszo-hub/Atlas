@@ -1,3 +1,4 @@
+import { inkHex } from "../theme.js";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { Line2 } from "three/examples/jsm/lines/Line2.js";
@@ -24,19 +25,22 @@ const OVERVIEW_LODS = [[1, 900], [2, Infinity]];
 const AUV_FAR = 150;   // beyond this the 16 m summit survey hides and the GMRT grid draws the summit
 const REDRAW_MS = 2000;   // an unchanged scene still redraws this often, in case something slipped the fingerprint
 
+// The map's ground, --surface-0 in tokens.css; the cable's and moorings' colour; and the band behind the cable.
+const BACKGROUND = { dark: "#121211", light: "#f4f3ef" }, MARK = "#ecebe6", CASING = { dark: "#0b0b0a", light: "#ffffff" };
+
 export class AtlasScene {
   constructor(canvas, bundle, grids, { onFrame } = {}) {
     this.bundle = bundle; this.onFrame = onFrame; this.flight = null; this.held = new Set();
-    this.targets = { flat: 0, lines: 0, mode: 0, mute: 0, see: 0 }; this._view = "3d";
+    this.targets = { flat: 0, lines: 0, mode: 0, mute: 0, light: 0, see: 0 }; this._view = "3d";
     this.insets = [16, 16]; this.framed = false; this._shift = [0, 0]; this._shiftTo = [0, 0];
     this._motion = typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : null;
     this.elevAt = stack([grids.axial, grids.hydrate, grids.overview]);   // until `ready` adds the AUV survey
     const r = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true }));
     r.setPixelRatio(Math.min(devicePixelRatio, 1.5)); r.setSize(innerWidth, innerHeight);   // 2x quadrupled the fill for no visible gain
-    this.scene = new THREE.Scene(); this.scene.background = new THREE.Color("#121211");
+    this.scene = new THREE.Scene(); this.scene.background = new THREE.Color(BACKGROUND.dark);
     this.camera = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, 0.05, 6000);
     const shrink = (b, m) => new THREE.Vector4(b[0] + m, b[1] - m, b[2] + m, b[3] - m);
-    this.U = { exag: { value: 6 }, flat: { value: 0 }, lines: { value: 0 }, mode: { value: 0 }, mute: { value: 0 },
+    this.U = { exag: { value: 6 }, flat: { value: 0 }, lines: { value: 0 }, mode: { value: 0 }, mute: { value: 0 }, light: { value: 0 },
                see: { value: 0 }, glass: { value: new THREE.Vector3() },
                holeA: shrink(grids.axial.box, 0.35), holeB: shrink(grids.hydrate.box, 0.35) };
     // Terrain, including the MBARI 1 m Axial summit tiles when they are built. Await `ready` before
@@ -57,6 +61,7 @@ export class AtlasScene {
       const data = await sub;
       if (data) {
         this.subsurface = new SubsurfaceLayer(this.scene, this.U, data);
+        this.subsurface.setTheme(this.theme ?? "dark");
         const w = this.subsurface.window;
         this.U.glass.value.set(w.x, w.z, w.r);
       }
@@ -147,10 +152,10 @@ export class AtlasScene {
   addCable(cable) {
     const common = { transparent: true, depthTest: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -60 };
     this.mats = {
-      cable: new LineMaterial({ color: 0xecebe6, linewidth: 1.5, opacity: 0.95, ...common }),
-      casing: new LineMaterial({ color: 0x0b0b0a, linewidth: 3.8, opacity: 0.55, ...common }),
-      approx: new LineMaterial({ color: 0xecebe6, linewidth: 1.5, opacity: 0.8, dashed: true, dashSize: 1.2, gapSize: 0.9, ...common }),
-      range: new LineMaterial({ color: 0xecebe6, linewidth: 3, transparent: true, opacity: 0.95 }),
+      cable: new LineMaterial({ color: MARK, linewidth: 1.5, opacity: 0.95, ...common }),
+      casing: new LineMaterial({ color: CASING.dark, linewidth: 3.8, opacity: 0.55, ...common }),
+      approx: new LineMaterial({ color: MARK, linewidth: 1.5, opacity: 0.8, dashed: true, dashSize: 1.2, gapSize: 0.9, ...common }),
+      range: new LineMaterial({ color: MARK, linewidth: 3, transparent: true, opacity: 0.95 }),
     };
     this.cableLines = [];
     for (const line of cable.lines) {
@@ -220,7 +225,7 @@ export class AtlasScene {
 
   addMoorings(sites) {   // call after addCable, which creates the shared materials
     this.moorings = [];
-    const mastMat = (this.mats.mast = new THREE.LineDashedMaterial({ color: 0xecebe6, transparent: true, opacity: 0.35, dashSize: 0.12, gapSize: 0.1 }));
+    const mastMat = (this.mats.mast = new THREE.LineDashedMaterial({ color: MARK, transparent: true, opacity: 0.35, dashSize: 0.12, gapSize: 0.1 }));
     for (const site of sites.filter(s => s.column.length)) {
       const mast = new THREE.Line(new THREE.BufferGeometry(), mastMat);
       const ranges = site.column.map(c => { const l = new Line2(new LineGeometry(), this.mats.range); l.userData = c; this.scene.add(l); return l; });
@@ -304,6 +309,21 @@ export class AtlasScene {
   setStyle(s) { this.targets.lines = s === "contours" ? 1 : 0; }
   setColor(c) { this.targets.mode = c === "mono" ? 1 : 0; }
   setMute(m) { this.targets.mute = m; }
+  // Light or dark (theme.js): the terrain crossfades unless `snap`, and the lines take the colours that read on it.
+  // App calls it again once the lines are added.
+  setTheme(theme, snap = false) {
+    this.theme = theme; this.targets.light = theme === "light" ? 1 : 0;
+    if (snap) this.U.light.value = this.targets.light;
+    this.scene.background.set(BACKGROUND[theme]);
+    this._recolor();
+  }
+  _recolor() {
+    const t = this.theme ?? "dark", m = this.mats;
+    if (m) { for (const k of ["cable", "approx", "range", "mast"]) m[k]?.color.set(inkHex(MARK, t)); m.casing.color.set(CASING[t]); }
+    for (const f of Object.values(this.faultMats ?? {})) f.color.set(inkHex(FAULT_COLOR, t));
+    for (const l of this.dasLines ?? []) l.material.color.set(inkHex(l.userData.info.color, t));
+    this.subsurface?.setTheme(t);
+  }
   // Show Axial's subsurface at true scale (×1: the earthquakes, magma chamber, wall faults and beachballs in their real
   // geometry); turning it off sets ×3. From afar, fly in over the caldera (keeping
   // the heading), aimed below the seafloor at the middle of the layers (earthquakes 1.5-3 km deep, the magma chamber
@@ -361,7 +381,7 @@ export class AtlasScene {
     this.controls.rotateSpeed = rotateSpeedFor(this.camera.position.distanceTo(this.controls.target));
     this.controls.update();
     this.auv?.update(this.controls.target, this.camera.position.distanceTo(this.controls.target), now);
-    for (const [key, speed] of [["flat", 5], ["lines", 6], ["mode", 8], ["mute", 8]]) {
+    for (const [key, speed] of [["flat", 5], ["lines", 6], ["mode", 8], ["mute", 8], ["light", 8]]) {
       this.U[key].value = approach(this.U[key].value, this.targets[key], dt, speed, reduced);
     }
     // The subsurface fades out in 2D, where everything collapses onto the seafloor plane.
@@ -404,7 +424,7 @@ export class AtlasScene {
   }
 }
 
-export const FAULT_COLOR = 0xff7a5c;
+export const FAULT_COLOR = "#ff7a5c";
 
 function densify(coords, stepKm = 0.3) {
   const out = [];

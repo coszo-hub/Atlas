@@ -85,13 +85,13 @@ input[type=range]:disabled { opacity: 0.35; }
 /* Always-visible map credits, in the 16 px bottom margin under the family strip, at the map's right edge. Nothing
    else uses that margin, so a line longer than the map is wide runs on under the chat panel's edge rather than being cut. */
 .credit { position: fixed; right: var(--right-inset); bottom: 2px; z-index: 4; color: var(--text-muted); font-size: 10px; line-height: 12px;
-  white-space: nowrap; text-shadow: 0 0 3px #0b0b0a, 0 0 6px #0b0b0a; pointer-events: none; transition: right 220ms ease; }
+  white-space: nowrap; text-shadow: 0 0 3px var(--map-halo), 0 0 6px var(--map-halo); pointer-events: none; transition: right 220ms ease; }
 .legend .row { display: flex; align-items: center; gap: 9px; color: var(--text-secondary); font-size: 12px; line-height: 20px; }
 .legend .glyph { width: 18px; height: 12px; flex: none; }
-.ramp { height: 8px; border-radius: 2px; background: linear-gradient(90deg, rgb(219,219,204) 0%, rgb(158,181,176) 14.6%, rgb(97,130,135) 41.7%, rgb(54,79,89) 62.5%, rgb(31,41,48) 100%); }
+.ramp { height: 8px; border-radius: 2px; background: var(--ramp); }
 .ramp-labels { display: flex; justify-content: space-between; color: var(--text-muted); font-size: 11px; margin-top: 4px; }
 .attribution { color: var(--text-muted); font-size: 10.5px; line-height: 1.4; border-top: 1px solid var(--hairline); padding-top: 8px; }
-.tip { position: fixed; pointer-events: none; background: rgba(18, 18, 17, 0.95); border: 1px solid var(--hairline-strong); border-radius: 5px; padding: 10px 12px; width: 380px; z-index: 10; }
+.tip { position: fixed; pointer-events: none; background: var(--card); border: 1px solid var(--hairline-strong); border-radius: 5px; padding: 10px 12px; width: 380px; z-index: 10; }
 .t-name { font-weight: 500; font-size: 13px; line-height: 1.3; }
 .t-sub { color: var(--text-secondary); font-size: 12px; margin-top: 2px; }
 .t-col { color: var(--text-secondary); font-size: 12px; margin-top: 6px; }
@@ -114,8 +114,8 @@ input[type=range]:disabled { opacity: 0.35; }
 .unrest .bar.on { opacity: 0.75; }
 .unrest .zero { stroke: var(--text-secondary); stroke-width: 1; stroke-dasharray: 3 3; opacity: 0.7; }
 .unrest .uplift { fill: none; stroke-width: 1.5; }
-.unrest .uplift.MJ03F { stroke: #ffcc85; }
-.unrest .uplift.MJ03E { stroke: #ffcc85; opacity: 0.35; }
+.unrest .uplift.MJ03F { stroke: var(--accent); }
+.unrest .uplift.MJ03E { stroke: var(--accent); opacity: 0.35; }
 .unrest .cursor { stroke: var(--text-primary); stroke-width: 1; }
 .unrest-readout { font-size: 11px; color: var(--text-secondary); }
 .unrest-key { font-size: 10px; line-height: 1.35; color: var(--text-tertiary, var(--text-secondary)); }

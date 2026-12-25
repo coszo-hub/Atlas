@@ -1,3 +1,5 @@
+import { ink } from "../theme.js";
+
 export const SHAPES = {
   circle: c => <circle cx="6" cy="6" r="4.6" fill={c} />,
   triangle: c => <polygon points="6,1.2 10.8,10 1.2,10" fill={c} />,
@@ -7,5 +9,5 @@ export const SHAPES = {
   bar: c => <rect x="0.8" y="4.3" width="10.4" height="3.4" fill={c} />,
 };
 export default function Glyph({ glyph, color, size = 11 }) {
-  return <svg width={size} height={size} viewBox="0 0 12 12" aria-hidden="true" style={{ flex: "none" }}>{SHAPES[glyph](color)}</svg>;
+  return <svg width={size} height={size} viewBox="0 0 12 12" aria-hidden="true" style={{ flex: "none" }}>{SHAPES[glyph](ink(color))}</svg>;
 }

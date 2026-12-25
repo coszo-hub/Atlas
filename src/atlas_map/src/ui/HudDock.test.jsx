@@ -16,6 +16,13 @@ describe("HudDock", () => {
     expect(screen.queryByRole("button", { name: "Contours" })).toBeNull();   // mounted but hidden
     expect(screen.queryByText("Seafloor depth")).toBeNull();
   });
+  it("switches between dark and light", () => {
+    dock();
+    fireEvent.click(btn("Switch to light mode"));
+    expect(document.documentElement.dataset.theme).toBe("light");
+    fireEvent.click(btn("Switch to dark mode"));
+    expect(document.documentElement.dataset.theme).toBe("dark");
+  });
   it("each button opens its popover", () => {
     dock();
     fireEvent.click(btn("Terrain controls"));

@@ -21,6 +21,7 @@ import { tourOf } from "./evidence/resolve.js";
 import { WatchProvider, useWatch } from "./watch/WatchProvider.jsx";
 import { WatchLayer, watchBeams } from "./watch/WatchLayer.js";
 import { applyStatuses } from "./watch/statuses.js";
+import { getTheme, useTheme } from "./theme.js";
 
 
 export default function App() {
@@ -93,6 +94,7 @@ function Atlas({ bundle, onError }) {
     loadGrids(bundle.terrainMeta).then(async grids => {
       if (cancelled) return;
       sc = new AtlasScene(canvasRef.current, bundle, grids);
+      sc.setTheme(getTheme(), true);
       await sc.ready;   // the cable, moorings, and markers sample the final elevAt (with the AUV survey)
       if (cancelled) return;
       sc.addFaults(bundle.faults);
@@ -134,6 +136,9 @@ function Atlas({ bundle, onError }) {
     }).catch(err => { if (!cancelled) onError?.(err); });
     return () => { cancelled = true; watchLayer?.dispose(); evLayer?.dispose(); layer?.dispose(); sc?.dispose(); };
   }, [bundle, openSite, openSensor, selectRegion, onError]);
+
+  const theme = useTheme();
+  useEffect(() => { scene?.setTheme(theme); }, [scene, theme]);
 
   // The answer's evidence is on the map only while Ask Atlas is open: closing it clears the map, reopening restores it.
   const onMap = chatOpen ? ask.evidence : null;

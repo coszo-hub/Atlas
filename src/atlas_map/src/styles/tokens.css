@@ -1,9 +1,32 @@
 :root {
+  color-scheme: dark;
   --surface-0: #121211; --surface-1: #1a1a19; --surface-2: #232321;
   --hairline: rgba(255, 255, 255, 0.08); --hairline-strong: rgba(255, 255, 255, 0.16);
   --text-primary: #ecebe6; --text-secondary: #a8a69d; --text-muted: #6f6d66;
+  --text-body: #d0cec6; --text-strong: #fff;   /* an answer's text; the row or suggestion under the pointer */
   --good: #0ca30c; --critical: #d03b3b;
+  --panel: rgba(26, 26, 25, 0.9); --panel-solid: #151514; --card: rgba(18, 18, 17, 0.92);
+  --map-halo: #0b0b0a;   /* behind text set straight on the map */
+  --marker: rgba(12, 12, 11, 0.72); --wash: rgba(236, 235, 230, 0.06); --thumb: #33332f;
+  --accent: #ffcc66; --accent-wash: rgba(255, 204, 102, 0.07); --accent-edge: rgba(255, 204, 102, 0.55);
+  --on-mark: #121211;    /* a number on a family's colour */
+  --ramp: linear-gradient(90deg, rgb(219,219,204) 0%, rgb(158,181,176) 14.6%, rgb(97,130,135) 41.7%, rgb(54,79,89) 62.5%, rgb(31,41,48) 100%);
   --left-inset: 16px; --right-inset: 16px; --strip-reserve: 0px; --side-reserve: 0px;
   --font-sans: "IBM Plex Sans", system-ui, sans-serif; --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+}
+/* The light look (theme.js). --ramp is terrainMaterial.js's light depth ramp. */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --surface-0: #f4f3ef; --surface-1: #ffffff; --surface-2: #ebe9e3;
+  --hairline: rgba(28, 27, 25, 0.11); --hairline-strong: rgba(28, 27, 25, 0.24);
+  --text-primary: #1c1b19; --text-secondary: #55534c; --text-muted: #716e66;
+  --text-body: #33322e; --text-strong: #000;
+  --good: #0a7f0a; --critical: #c22f2f;
+  --panel: rgba(255, 255, 255, 0.93); --panel-solid: #fcfbf9; --card: rgba(255, 255, 255, 0.94);
+  --map-halo: #f7f6f2;
+  --marker: rgba(255, 255, 255, 0.88); --wash: rgba(28, 27, 25, 0.06); --thumb: #cbc8be;
+  --accent: #9a6200; --accent-wash: rgba(255, 190, 70, 0.2); --accent-edge: rgba(190, 125, 10, 0.7);
+  --on-mark: #fff;
+  --ramp: linear-gradient(90deg, rgb(245,242,230) 0%, rgb(204,219,214) 14.6%, rgb(153,184,191) 41.7%, rgb(112,145,161) 62.5%, rgb(82,110,130) 100%);
 }
 @media (prefers-reduced-motion: reduce) { :root { --motion: 0; } * { transition: none !important; animation: none !important; } }

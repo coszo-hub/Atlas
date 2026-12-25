@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import { toX, toZ } from "../scene/geo.js";
-import { beamFrag } from "../scene/EvidenceLayer.js";
+import { beamFrag, glowBlending } from "../scene/EvidenceLayer.js";
 import { riseAt, sinkAt, spikeHeight } from "../scene/evidenceMath.js";
+import { setGlow } from "../theme.js";
 import { PROBLEM, WATCH_LABEL } from "./watch.js";
 
 // The Watcher view in the scene: glowing beams rising from the seafloor at each site with a sensor not recording well,
@@ -76,7 +77,7 @@ export class WatchLayer {
     const mat = new THREE.ShaderMaterial({ vertexShader: beamVert, fragmentShader: beamFrag, ...additive, side: THREE.DoubleSide,
       uniforms: { uBase: { value: new THREE.Vector3() }, uHeight: { value: 0 }, uWidth: { value: 22 }, uOff: { value: 0 },
                   uRes: { value: new THREE.Vector2(innerWidth, innerHeight) }, uColor: { value: new THREE.Color(color) },
-                  uGlow: { value: 1 }, uAlpha: { value: 1 } } });
+                  uGlow: { value: 1 }, uAlpha: { value: 1 }, uLight: this.sc.U.light } });
     const mesh = new THREE.Mesh(this._geo, mat);
     mesh.frustumCulled = false; mesh.renderOrder = ORDER; this.sc.scene.add(mesh);
     const tag = document.createElement("div");
@@ -104,6 +105,7 @@ export class WatchLayer {
         const x = toX(b.site.lon), z = toZ(b.site.lat), y = Math.min(0, sc.elevAt(b.site.lon, b.site.lat)) * e;
         const h = spikeHeight(dist) * HEIGHT[b.state] * rise, off = (b.k - (b.of - 1) / 2) * SPACING;
         const u = b.mat.uniforms;
+        b.mat.blending = glowBlending(sc); setGlow(u.uColor.value, COLORS[b.state], sc.theme);
         u.uBase.value.set(x, y, z); u.uHeight.value = h; u.uOff.value = off; u.uRes.value.set(innerWidth, innerHeight);
         u.uAlpha.value = sinking ? sink : Math.min(1, rise * 3);
         const [, , bz] = sc.project(x, y, z), [tx, ty] = sc.project(x, y + h, z);

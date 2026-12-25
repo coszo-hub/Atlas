@@ -1,10 +1,13 @@
-import logo from "../assets/atlas-logo-dark.png";
+import logoDark from "../assets/atlas-logo-dark.png";
+import logoLight from "../assets/atlas-logo-light.png";
+import { useTheme } from "../theme.js";
 import { MinButton, MinTab, useMinimized } from "./Minimize.jsx";
 import Search from "./Search.jsx";
 import { useWatch } from "../watch/WatchProvider.jsx";
 import "./ui.css";
 
 export default function Header({ bundle, onPick }) {
+  const logo = useTheme() === "light" ? logoLight : logoDark;
   const located = bundle.sensors.filter(s => s.lat != null);
   // Operating: the sensors the Watcher found recording (normally, with gaps, or diverted), else the catalog's status.
   const { counts, report } = useWatch();

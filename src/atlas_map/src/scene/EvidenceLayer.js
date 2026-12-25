@@ -1,3 +1,4 @@
+import { ink, inkHex, setGlow } from "../theme.js";
 import * as THREE from "three";
 import { Line2 } from "three/examples/jsm/lines/Line2.js";
 import { LineGeometry } from "three/examples/jsm/lines/LineGeometry.js";
@@ -31,7 +32,7 @@ export const beamVert = `
     gl_Position = p; vC = corner;
   }`;
 export const beamFrag = `
-  uniform vec3 uColor; uniform float uGlow, uAlpha;
+  uniform vec3 uColor; uniform float uGlow, uAlpha, uLight;
   varying vec2 vC;
   void main() {
     float x = abs(vC.x);
@@ -39,6 +40,7 @@ export const beamFrag = `
     float glow = exp(-x * x * 50.0) * 0.8 + exp(-x * x * 8.0) * 0.25;        // tight bloom, then a wide haze
     float along = pow(1.0 - vC.y, 0.7) * smoothstep(0.0, 0.04, 1.0 - vC.y);  // bright at the seafloor, fading to the tip
     vec3 col = mix(uColor * 1.25, vec3(1.0, 0.96, 0.86), core * (uGlow > 1.2 ? 0.6 : 0.3));   // the family colour, hot at the core
+    col = mix(col, uColor, uLight);   // plain on the light map, where light cannot add
     gl_FragColor = vec4(col, (core * 0.95 + glow * uGlow) * along * uAlpha);
   }`;
 
@@ -75,7 +77,7 @@ const quakeVert = `
     gl_PointSize = age < 0.0 ? 0.0 : uPx * size * (1.0 + vFresh * 1.5 + vOn * 1.2);
   }`;
 const quakeFrag = `
-  uniform float uAlpha;
+  uniform float uAlpha, uLight;
   varying float vFresh, vOn;
   void main() {
     if (vFresh < -0.5) discard;
@@ -84,10 +86,13 @@ const quakeFrag = `
     float core = 1.0 - smoothstep(0.1, 0.5, r), glow = exp(-r * r * 3.0) * 0.6;
     vec3 col = mix(vec3(1.0, 0.62, 0.22), vec3(1.0, 0.95, 0.8), core);
     col = mix(col, vec3(1.0), vOn * 0.6);
+    col = mix(col, vec3(0.80, 0.36, 0.02) * (1.0 - vOn * 0.5), uLight);
     gl_FragColor = vec4(col, min(1.0, (core + glow) * (0.75 + vFresh * 0.7 + vOn * 0.5)) * uAlpha);
   }`;
 
 const additive = { transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending };
+// Glows add light on the dark map; on the light one that would wash out to white, so they are painted.
+export const glowBlending = sc => (sc.theme === "light" ? THREE.NormalBlending : THREE.AdditiveBlending);
 
 function densify(coords, stepKm = 0.3) {
   const out = [];
@@ -142,7 +147,7 @@ export class EvidenceLayer {
   _spike(g, i) {
     const mat = new THREE.ShaderMaterial({ vertexShader: beamVert, fragmentShader: beamFrag, ...additive, side: THREE.DoubleSide,   // the quad's winding follows the view
       uniforms: { uBase: { value: new THREE.Vector3() }, uHeight: { value: 0 }, uWidth: { value: 10 }, uRes: { value: new THREE.Vector2(innerWidth, innerHeight) },
-                  uColor: { value: new THREE.Color(g.color) }, uGlow: { value: 1 }, uAlpha: { value: 1 } } });
+                  uColor: { value: new THREE.Color(g.color) }, uGlow: { value: 1 }, uAlpha: { value: 1 }, uLight: this.sc.U.light } });
     const mesh = new THREE.Mesh(this._geo, mat);
     mesh.frustumCulled = false; mesh.renderOrder = ORDER; this.sc.scene.add(mesh);
     const label = g.ns.length > 3 ? `${g.ns.slice(0, 2).join("·")} +${g.ns.length - 2}` : g.ns.join("·");
@@ -153,7 +158,7 @@ export class EvidenceLayer {
       tag: this._el("ev-tag", `<span>${esc(label)}</span>`),
       chip: this._el("ev-chip", `<b>${esc(label)}</b><span>${esc(g.items[0].kind === "site" ? g.items[0].site : g.items[0].code)}</span><i>→</i>`),
     };
-    for (const d of Object.values(dom)) d.style.setProperty("--c", g.color);
+    for (const d of Object.values(dom)) d.style.setProperty("--c", ink(g.color));
     this._wire(dom, g.ns);
     return { ...g, i, mesh, mat, dom, label, grow: 1, vary: 0.8 + 0.4 * ((i * 0.618034) % 1) };   // varied heights keep neighbouring numbers apart
   }
@@ -185,7 +190,7 @@ export class EvidenceLayer {
     });
     const dom = { base: this._el("ev-base cable", ""), halo: this._el("ev-halo", "<i></i><i></i>"), tag: this._el("ev-tag", `<span>${esc(item.n)}</span>`),
       chip: this._el("ev-chip", `<b>${esc(item.n)}</b><span>${esc(item.code)}</span><i>→</i>`) };
-    for (const d of Object.values(dom)) d.style.setProperty("--c", item.color);
+    for (const d of Object.values(dom)) d.style.setProperty("--c", ink(item.color));
     this._wire(dom, [item.n]);
     return { item, ns: [item.n], lon: item.lon, lat: item.lat, i, paths, dom, label: String(item.n), grow: 1 };
   }
@@ -203,7 +208,7 @@ export class EvidenceLayer {
     const U = this.sc.U;
     const mat = new THREE.ShaderMaterial({ vertexShader: quakeVert, fragmentShader: quakeFrag, ...additive,
       uniforms: { uExag: U.exag, uFlat: U.flat, uT: { value: 0 }, uActive: { value: -1 }, uPx: { value: Math.min(devicePixelRatio, 2) },
-                  uDur: { value: EVENT_MS / 1000 }, uAlpha: { value: 1 } } });
+                  uDur: { value: EVENT_MS / 1000 }, uAlpha: { value: 1 }, uLight: U.light } });
     const pts = new THREE.Points(g, mat);
     pts.frustumCulled = false; pts.renderOrder = ORDER - 1; this.sc.scene.add(pts);
     return { pts, mat, events, halo: this._el("ev-halo quake", "<i></i><i></i>") };
@@ -240,7 +245,7 @@ export class EvidenceLayer {
           const u = s.mat.uniforms;
           u.uBase.value.set(x, y, z); u.uHeight.value = h; u.uRes.value.set(innerWidth, innerHeight);
           u.uWidth.value = on ? 44 : 28; u.uGlow.value = on ? 1.6 : 1;
-          u.uColor.value.set((on && s.items.find(x => x.n === hl)?.color) || s.color);   // a merged spike takes the focused item's colour
+          setGlow(u.uColor.value, (on && s.items.find(x => x.n === hl)?.color) || s.color, sc.theme); s.mat.blending = glowBlending(sc);   // a merged spike takes the focused item's colour
           u.uAlpha.value = (anyOn && !on ? 0.45 : 1) * (sinking ? sink : Math.min(1, rise * 3));
           s.mesh.visible = front && rise > 0.001;
           const p = sc.project(x, y + h, z); top = [p[0], p[1]];
@@ -305,7 +310,9 @@ export class EvidenceLayer {
         for (const l of [p.glow, p.core]) { l.geometry.dispose(); l.geometry = new LineGeometry(); l.geometry.setPositions(flat); }
         p.e = e;
       }
-      for (const l of [p.glow, p.core]) l.material.resolution.set(innerWidth, innerHeight);
+      const color = inkHex(s.item.color, this.sc.theme);
+      for (const l of [p.glow, p.core]) { l.material.resolution.set(innerWidth, innerHeight); l.material.color.set(color); }
+      setGlow(p.pulse.material.uniforms.uColor.value, s.item.color, this.sc.theme); p.pulse.material.blending = glowBlending(this.sc);
       const dim = anyOn && !on ? 0.4 : 1;
       p.glow.material.opacity = (on ? 0.42 : 0.28) * alpha * dim; p.glow.material.linewidth = on ? 16 : 11;
       p.core.material.opacity = 0.95 * alpha * dim;
@@ -327,6 +334,7 @@ export class EvidenceLayer {
 
   _updateQuakes(set, t, alpha, hl, reduced) {
     const q = set.quakes, u = q.mat.uniforms;
+    q.mat.blending = glowBlending(this.sc);
     u.uT.value = reduced ? 1e6 : Math.max(0, t / 1000); u.uAlpha.value = alpha;
     const i = hl != null && set.ev.events ? set.ev.events.findIndex(x => x.n === hl) : -1;
     u.uActive.value = i;
