@@ -88,14 +88,17 @@ print(f"clockwise peak in the near-inertial band at {peak:.3f} cpd ({24 / peak:.
       f"energy in the band: {cw[near].sum() / ccw[near].sum():.1f}")
 
 # 4. Near-inertial currents over time: u and v band-passed to BAND (a Butterworth filter run both ways) and their
-#    kinetic energy, 0.5 (u² + v²), for every bin with data.
+#    kinetic energy, 0.5 (u² + v²), for every bin with nearly as many hours as the fullest. Hours missing from the archive
+#    are filled with the bin's mean for the filter and left blank after it; near a long gap the energy is less certain.
 sos = signal.butter(4, [BAND[0] * F / 12, BAND[1] * F / 12], btype="band", output="sos")   # Nyquist is 12 cycles/day
 ke = pd.DataFrame(index=hours)
-for b in u.columns:
+share = (u[used].notna() & v[used].notna()).mean()
+print(f"the bins used have {100 * share.min():.0f}-{100 * share.max():.0f}% of the span's hours")
+for b in used:
     ok = u[b].notna() & v[b].notna()
-    if ok.mean() > 0.9 and DEPTHS[0] <= depth[b] <= DEPTHS[1]:
-        uf = signal.sosfiltfilt(sos, u[b].fillna(0).to_numpy())
-        vf = signal.sosfiltfilt(sos, v[b].fillna(0).to_numpy())
+    if share[b] >= 0.9 * share.max():
+        uf = signal.sosfiltfilt(sos, u[b].fillna(u[b].mean()).to_numpy())
+        vf = signal.sosfiltfilt(sos, v[b].fillna(v[b].mean()).to_numpy())
         ke[depth[b]] = np.where(ok, 0.5 * (uf ** 2 + vf ** 2), np.nan) * 1e4   # (cm/s)^2
 ke = ke.reindex(sorted(ke.columns), axis=1)
 daily = ke.mean(axis=1).resample("1D").mean()

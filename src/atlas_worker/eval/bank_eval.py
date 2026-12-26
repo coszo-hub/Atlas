@@ -21,7 +21,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 BANK = ROOT / "src/question_bank"
-WORKER = "https://rca-atlas.quakehunt.workers.dev/v1/answer"
+WORKER = os.environ.get("ATLAS_EVAL_WORKER", "https://rca-atlas.quakehunt.workers.dev/v1/answer")   # or local_worker.mjs
 MONTHS = "January February March April May June July August September October November December".split()
 
 
@@ -77,6 +77,7 @@ def score(row, text, names):   # noqa: C901
             # The model as written ("ACM-3D-MP", "SBE 43"), or its first two distinctive words.
             words = [w for w in norm(g["model"]).split() if len(w) >= 4][:2]
             whole = f" {norm(g['model'])} " in f" {norm(text)} "
+            whole = whole or (len(norm(g["model"])) >= 6 and norm(g["model"]).replace(" ", "") in norm(text).replace(" ", ""))   # "SBE 16plus V2" is SBE 16plusV2
             checks.append(("model " + g["model"], whole or (bool(words) and all(w in norm(text) for w in words))))
         if "depth_m" in g and g["depth_m"] is not None:
             checks.append((f"depth {g['depth_m']} m", number_near(plain(text), float(g["depth_m"]), max(2.0, 0.02 * float(g["depth_m"])))))

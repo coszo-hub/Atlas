@@ -21,7 +21,7 @@ ROOT = HERE.parents[2]
 sys.path.insert(0, str(ROOT / "src/question_bank"))
 import build_literature_questions as lit   # noqa: E402
 
-WORKER = "https://rca-atlas.quakehunt.workers.dev/v1/answer"
+WORKER = os.environ.get("ATLAS_EVAL_WORKER", "https://rca-atlas.quakehunt.workers.dev/v1/answer")   # or local_worker.mjs
 norm = lambda t: re.sub(r"\s+", " ", re.sub(r"[^a-z0-9]+", " ", str(t or "").lower().replace("‐", "-"))).strip()
 
 

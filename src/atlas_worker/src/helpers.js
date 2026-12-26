@@ -300,7 +300,7 @@ export function evidencePackage(hits, sourceNumbers) {
     const kind = isLayer(hit) ? "scientific literature, full text" : isTask(hit) ? "task recipe" : isRecipe(hit) ? "download recipe"
       : isInventory(hit) ? "instrument inventory" : sourceKind(hit);
     const header = `${hit.title}${kind ? ` (${kind})` : ""}${refs.length ? ` | sources: ${refs.map((n) => `[${n}]`).join(" ")}` : ""}\n`;
-    const text = String(hit.text || "").slice(0, isLayer(hit) ? PASSAGE_CHARS : undefined).slice(0, Math.max(0, room[budget] - header.length));
+    const text = String((isTask(hit) ? settingsShown(hit.text) : isRecipe(hit) && hits.some(isTask) ? withoutScripts(hit.text) : hit.text) || "").slice(0, isLayer(hit) ? PASSAGE_CHARS : undefined).slice(0, Math.max(0, room[budget] - header.length));
     sections.push(`${header}${text}`);
     room[budget] -= header.length + text.length + 2;
   }
@@ -370,6 +370,125 @@ export function namedDay(question, today) {
   if (!y && day > today) day = iso(Number(today.slice(0, 4)) - 1);
   const check = new Date(`${day}T00:00:00Z`);
   return Number.isNaN(check.getTime()) || check.toISOString().slice(0, 10) !== day ? null : day;
+}
+
+// The span of time a question asks for, as [first moment, first moment after it] in UTC. Told to set END, the models gave
+// "March to October 2026" the END 2026-10-01 and "1 to 15 August" 2026-08-15: the month or the day before an END that is
+// not included. Days, months and years in words or ISO form, two of them as a range ("April and May 2024", "10-14
+// August"), clock times on a day, and a length from a day ("for 3 days from 15 September 2026"). Null when the question
+// names no span, only one clock time (an earthquake's, a video's), times of another zone, or several separate spans.
+const COUNTS = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, twelve: 12, half: 0.5, the: 1 };
+const UNIT_MS = { minute: 60_000, hour: 3_600_000, day: DAY_MS, week: 7 * DAY_MS };
+const CLOCK = "([01]?\\d|2[0-4]):([0-5]\\d)(?::([0-5]\\d)(?:\\.\\d+)?)?\\s*z?";
+const JOIN = "(?:\\s*[-–—]\\s*|\\s+(?:up\\s+)?(?:to|through|thru|until|till|and)\\s+(?:the\\s+end\\s+of\\s+)?)";
+const ORDINAL = "(\\d{1,2})(?:st|nd|rd|th)?(?![\\d:.])";
+const DATE_WORDS = new RegExp([
+  "\\b(20\\d{2})-(\\d{2})(?:-(\\d{2}))?(?!\\d)",                                                 // 2026-10-05, 2026-10
+  `\\b${ORDINAL}(?:${JOIN}${ORDINAL})?\\s+(?:of\\s+)?${MONTH}(?![a-z])(?:,?\\s+(20\\d{2}))?`,      // 5 October, 10-14 August 2026
+  `\\b${MONTH}\\s+${ORDINAL}(?:${JOIN}${ORDINAL}(?!\\s+[a-z]{3,9}\\s+20))?(?:,?\\s+(20\\d{2}))?`,  // October 5, October 1 to 7, 2026
+  `\\b${MONTH}(?![a-z])(?:,?\\s+(20\\d{2}))?`,                                                   // October 2026
+  "(?<=\\b(?:in|for|from|to|through|throughout|during|since|and|of|between|until|till|over|all|whole|year)\\s|[-–—]\\s?)(20\\d{2})\\b(?!-\\d\\d?\\b)",   // in 2025
+  `(?<!\\bDAS\\s)\\b(20\\d{2})(?=${JOIN}20\\d{2}\\b(?!-\\d)|\\s+(?:earthquakes?|quakes?|events|seismicity|data)\\b)`,   // 2015 to 2019, 2023 earthquakes
+].join("|"), "gi");
+
+const LENGTH_FOR = /\b(?:(?:for|over|lasting)\s+(?:the\s+)?(?:first\s+)?)(\d+(?:\.\d+)?|an?|one|two|three|four|five|six|seven|eight|nine|ten|twelve|half)(?:\s+|-(?=\w+\s+(?:from|starting|beginning|of|period|window|span|stretch)\b))(?:an?\s+)?(minute|hour|day|week|month|year)s?\b(?!-)/i;
+const LENGTH_FROM = /(?<!\bevery\s)\b(\d+(?:\.\d+)?|an?|the|one|two|three|four|five|six|seven|eight|nine|ten|twelve)\s+(minute|hour|day|week|month|year)s?\s+(?:from|starting|beginning|of)\b(?!\s+(?:each|every))/i;
+const PART_OF = /\b(first|second|third|fourth|last|1st|2nd|3rd|4th)\s+(half|quarter)\s+(?:of|in)\s*$/i;
+const FIRST_OF = /\bfirst\s+(?:(\d+|one|two|three|four|five|six|seven|eight|nine|ten|twelve)\s+)?(day|week)s?\s+(?:of|in)\s*$/i;
+
+function dateWords(q) {
+  const month = (name) => MONTHS.indexOf(name.slice(0, 3).toLowerCase()) + 1;
+  return [...q.matchAll(DATE_WORDS)].filter((m) => m[0] !== "may")   // the verb
+    .map((m) => {
+      const at = { from: m.index, to: m.index + m[0].length };
+      if (m[1]) return { ...at, y: +m[1], m: +m[2], d: m[3] ? +m[3] : null };
+      if (m[6]) return { ...at, y: m[7] ? +m[7] : null, m: month(m[6]), d: +m[4], last: m[5] ? +m[5] : null };
+      if (m[8]) return { ...at, y: m[11] ? +m[11] : null, m: month(m[8]), d: +m[9], last: m[10] ? +m[10] : null };
+      return m[12] ? { ...at, y: m[13] ? +m[13] : null, m: month(m[12]), d: null } : { ...at, y: +(m[14] || m[15]), m: null, d: null };
+    });
+}
+
+// The question without the words of its span: its dates, clock times and length.
+function besidesSpan(question) {
+  let q = String(question || "");
+  for (const { from, to } of dateWords(q).reverse()) q = `${q.slice(0, from)} ${q.slice(to)}`;
+  return q.replace(new RegExp(`(?<![\\d:])${CLOCK}(?![\\d:])`, "gi"), " ").replace(LENGTH_FOR, " ").replace(/\b(?:\d+(?:\.\d+)?|an?|one|two|three|four|five|six|seven|eight|nine|ten|twelve)\s+(?:minute|hour|day|week|month|year)s?\s+(?:from|starting|beginning)\b/i, " ");
+}
+
+export function askedSpan(question, today = new Date().toISOString().slice(0, 10)) {
+  const q = String(question || ""), found = dateWords(q);
+  if (!found.length || /\b(?:[ap]\.?m\.?|[pmce][sd]t|akst|pacific|local) ?(?:time)?\b/i.test(q) && /\d:\d\d|\d ?[ap]m\b/i.test(q)) return null;
+  const between = (a, b) => q.slice(a.to, b.from);
+  const clocks = (text) => [...text.matchAll(new RegExp(`(?<![\\d:])${CLOCK}(?![\\d:])`, "gi"))].map((m) => (+m[1] * 3600 + +m[2] * 60 + +(m[3] || 0)) * 1000);
+  const [a] = found;
+  let b = null, open = false;
+  if (found.length === 2 && !a.last && !found[1].last
+    && new RegExp(`^(?:[ T]?${CLOCK})?(?:\\s*utc)?${JOIN}$`, "i").test(between(a, found[1]))) b = found[1];
+  else if (found.length > 1) return null;
+  if (b && !a.y && b.y) a.y = b.y - (a.m > b.m ? 1 : 0);
+  if (b && a.y && !b.y) b.y = a.y + (a.m > b.m ? 1 : 0);
+  const pad = (n) => String(n).padStart(2, "0");
+  if (!a.y) a.y = +today.slice(0, 4) - (`${pad(a.m)}-${pad(a.d || 1)}` > today.slice(5) ? 1 : 0);
+  if (b && !b.y) b.y = a.y + (a.m > b.m ? 1 : 0);
+  const real = (t) => (!t.m || (t.m >= 1 && t.m <= 12)) && [t.d, t.last].every((d) => !d || (d >= 1 && d <= new Date(Date.UTC(t.y, t.m, 0)).getUTCDate()));
+  if (!real(a) || (b && !real(b))) return null;
+  const first = (t) => Date.UTC(t.y, (t.m || 1) - 1, t.d || 1);
+  const after = (t) => t.d ? Date.UTC(t.y, t.m - 1, (t.last || t.d) + 1) : t.m ? Date.UTC(t.y, t.m, 1) : Date.UTC(t.y + 1, 0, 1);
+  let start = first(a), end = after(b || a);
+  const times = clocks(q);
+  const lead = q.slice(0, a.from), tail = q.slice(a.to);
+  if (b) {
+    const [t1, t2] = [clocks(between(a, b)), clocks(q.slice(b.to, b.to + 12))];
+    if (times.length && (t1.length !== 1 || t2.length !== 1 || times.length !== 2 || !a.d || !b.d)) return null;
+    if (times.length) { start += t1[0]; end = first(b) + t2[0]; }
+  } else if (!times.length && a.m && !a.d && FIRST_OF.test(lead)) {   // "the first three days of September"
+    const [, n, unit] = FIRST_OF.exec(lead);
+    end = start + (n ? Number(n) || COUNTS[n.toLowerCase()] : 1) * UNIT_MS[unit.toLowerCase()];
+  } else if (!times.length && !a.d && PART_OF.test(lead) && (!a.m || /half/i.test(PART_OF.exec(lead)[2]))) {   // "the second half of 2023"
+    const [, nth, part] = PART_OF.exec(lead), of = /half/i.test(part) ? 2 : 4, i = /last/i.test(nth) ? of - 1 : /second|2/i.test(nth) ? 1 : /third|3/i.test(nth) ? 2 : /fourth|4/i.test(nth) ? 3 : 0;
+    if (i >= of) return null;
+    [start, end] = a.m ? (i ? [Date.UTC(a.y, a.m - 1, 16), end] : [start, Date.UTC(a.y, a.m - 1, 16)]) : [Date.UTC(a.y, i * 12 / of, 1), Date.UTC(a.y, (i + 1) * 12 / of, 1)];
+  } else if (/\b(?:first|last|early|late|mid|middle|start|beginning|end|half|part)(?:\s+(?:\w+\s+){0,2}of|\s*-)?\s*$/i.test(lead)) return null;   // part of it
+  else if (!a.last && (a.d || /\b(?:from|starting|beginning)\s+(?:in\s+)?$/i.test(lead))) {
+    const length = q.match(LENGTH_FOR) || q.match(LENGTH_FROM);
+    if (times.length && !a.d) return null;
+    if (times.length === 2 && new RegExp(`${CLOCK}(?:\\s*utc)?${JOIN}${CLOCK}`, "i").test(q)) { end = start + times[1] + (times[1] <= times[0] ? DAY_MS : 0); start += times[0]; }
+    else if (times.length > 1 || (times.length && !length)) return null;
+    else if (length) {
+      const n = Number(length[1]) || COUNTS[length[1].toLowerCase()], unit = length[2].toLowerCase();
+      start += times[0] || 0;
+      const s = new Date(start);
+      end = unit === "month" || unit === "year" ? Date.UTC(s.getUTCFullYear(), s.getUTCMonth() + n * (unit === "year" ? 12 : 1), s.getUTCDate(), s.getUTCHours(), s.getUTCMinutes()) : start + n * UNIT_MS[unit];
+    } else open = true;
+  } else if (times.length) return null;
+  else open = !a.last;
+  if (open) {   // "since May 2024", "from 5 October 2026 on": up to and with today. "Until", "before" and "after" set one end only.
+    if (/\b(?:before|until|till|up to|prior to|after|by|to|starting|beginning)\s+(?:the\s+(?:end|start)\s+of\s+)?$/i.test(lead)) return null;
+    if (/\bsince\s+(?:in\s+|on\s+)?$/i.test(lead) || /^\s*(?:on(?:wards?)?\b(?!\s+\w)|onwards?\b|(?:to|until|till|through)\s+(?:now|today|(?:the )?present|date)\b)/i.test(tail)) {
+      end = Date.parse(`${today}T00:00:00Z`) + DAY_MS;
+    }
+  }
+  return start < end ? [new Date(start), new Date(end)] : null;
+}
+
+// The span as the recipe's script writes it: its own START, END (or DAYS, HOURS, MINUTES; ORIGIN with BEFORE and AFTER;
+// an earthquake search's starttime and endtime) with the asked dates in the example's form.
+export function spanSettings(script, span) {
+  if (!span) return [];
+  const [start, end] = span, line = (name) => (String(script || "").match(new RegExp(`^${name}\\b.*=.*$`, "m")) || [""])[0].replace(/\s+#.*$/, "");
+  const iso = (t) => t.toISOString(), midnight = (t) => /T00:00:00\.000Z$/.test(iso(t));
+  const literal = /(["'])\d{4}-\d{2}-\d{2}(T[\d:.]+)?(Z?)\1|None|((?:datetime\.)?datetime|UTCDateTime)\(\d[^)]*\)/g;
+  const as = (t) => (old, quote, clock, z, call) => call ? `${call}(${[t.getUTCFullYear(), t.getUTCMonth() + 1, t.getUTCDate(), t.getUTCHours(), t.getUTCMinutes()].join(", ")})`
+    : `${quote || '"'}${iso(t).slice(0, clock || !midnight(t) ? 19 : 10)}${z || ""}${quote || '"'}`;
+  const put = (text, dates) => { let i = 0; return text.replace(literal, (...m) => dates[i] ? as(dates[i++])(...m) : m[0]); };
+  const over = (unit) => { const n = (end - start) / unit; return Number.isInteger(n) ? n : Math.round(n * 1000) / 1000; };
+  const origin = line("ORIGIN"), both = line("START *, *END"), one = line("START"), query = line("QUERY");
+  if (line("CLIMATOLOGY") && end - start < 5 * 365 * DAY_MS) return [];   // its START and END are the years the climatology needs
+  if (both) return [put(both, [start, end])];
+  if (origin) return end - start <= 6 * UNIT_MS.hour ? [put(origin, [start]), `BEFORE, AFTER = 0, ${over(1000)}`] : [];
+  if (one) return [put(one, [start]), ...[["DAYS", DAY_MS], ["HOURS", UNIT_MS.hour], ["MINUTES", UNIT_MS.minute]].filter(([n]) => line(n)).map(([n, ms]) => `${n} = ${n === "DAYS" ? Math.ceil(over(ms)) : over(ms)}`)];   // the scripts ask for whole days
+  if (query) return [`starttime="${iso(start).slice(0, midnight(start) ? 10 : 19)}", endtime="${iso(end).slice(0, midnight(end) ? 10 : 19)}" in QUERY`];
+  return [];
 }
 
 // The catalog's home page says how far its locations reach ("with locations up to 08-Oct-2026 11:00:00 UTC"). Later
@@ -583,6 +702,13 @@ const ASSET_TYPES = [
   [/\bthsph\b|in[- ]situ chemistry|vent fluid chemistry/i, /In-situ Chemistry/], [/\brasfl\b|interactive sampler|fluid sampler/i, /Interactive Sampler/],
   [/benthic fluid flow|\bflobn\b/i, /^Benthic Fluid Flow$/], [/\bprofilers?\b(?!\s+\w*\s*(?:ctd|oxygen|fluorometer|ph|par))/i, /^Profiler vehicle/],
 ];
+// Types only the asset records know by these words: they do not change the download answers. "Current meter" is also the
+// shallow profilers' single point meter, and "the pressure at ASHES", with no instrument named, is the seafloor gauges.
+const ASSET_ONLY_TYPES = [
+  [/\bpar\b|photosynthetically/i, /^Photosynthetically Available Radiation$/], [/\birradiance\b|\bspkir\b/i, /^Spectral Irradiance$/],
+  [/\bnitrate\b|\bnutnr\b/i, /^Nitrate$/], [/(?<!3-?d )\bcurrent meters?\b|\bvelpt\b/i, /^Single Point Velocity Meter$/],
+];
+const PLAIN_PRESSURE = [/\bpressure\b/i, /^Bottom Pressure and Tilt$|^Tidal Seafloor Pressure$/];
 const CALIBRATION_WORDS = /\bcalibrat\w*|\bcoefficients?\b/i;
 // A node a question names: its code (LJ03A, MJ03F, PC03A, SF03A, DP03A, PN03B) or a junction box at a place.
 const NODE_CODE = /\b(?:LJ|MJ|LV|PN|PC|SF|DP)\d{2}[A-Z]\b/gi;
@@ -622,12 +748,34 @@ export function taskRecipeIds(question, tasks, { code = false } = {}) {
   return scored.length ? [scored[0][0].chunk_id] : [];
 }
 
+// The keywords choose the wrong recipe for about one request in six ("which way HYSB1's horizontals point"), so the model
+// is asked too, by the recipes' names (asked for a number it was often one off). It cannot be asked alone: it finds a
+// task in plain requests for an instrument's data. Where the two differ it chooses between them.
+const taskName = (task) => task.chunk_id.replace(/^task_/, "");
+export function recipeChoicePrompt(question, tasks, instruments = []) {
+  return "Tested scripts, each with its name and what it does:\n" + tasks.map((t) => `${taskName(t)}: ${t.title}`).join("\n")
+    + "\nnone: the request asks for something no script above does, or only to download an instrument's data\n\nRequest: " + question
+    + (instruments.length ? `\n(The instrument its words fit: ${instruments.map((i) => `${i.name}, ${i.refdes}`).join("; or ")})` : "")
+    + "\n\nWhich script does the request ask for? Judge by what it wants worked out and by the kind of instrument it names; the script's places, dates and thresholds can be changed. Answer with the script's name only.";
+}
+export async function chosenTask(question, tasks, keyed, ask, instruments = []) {
+  if (!keyed && /\bdownload|\bget (?:the |some )?(?:raw )?data\b/i.test(question)) return null;
+  const choose = async (some) => {
+    const answer = String(await ask(recipeChoicePrompt(question, some, instruments)));
+    return [...some].sort((a, b) => b.chunk_id.length - a.chunk_id.length).find((t) => answer.includes(taskName(t)))?.chunk_id || null;
+  };
+  const picked = await choose(tasks);
+  if (!picked || !keyed || picked === keyed) return picked || keyed;
+  return await choose(tasks.filter((t) => [picked, keyed].includes(t.chunk_id))) || keyed;
+}
+
 // A task answer's script is the task recipe's tested script with the model's settings: its top-level constants
-// (STATION, START, VARIABLES ...), each as the model wrote it. Copying 60 lines, the model dropped a quote now and
-// then (protocol="tabledap, response="csv"); every other line is the recipe's own. A setting the model broke (an odd
-// number of double quotes) keeps the recipe's. An answer cut off at the model's token limit inside the script (Gemma
-// copying the 14,000-character DAS recipe) gets the whole script from the settings it wrote, all but its last line's.
+// (STATION, START, VARIABLES ...), each as the model wrote it. The model is asked for those lines only: copying 60 lines
+// it dropped a quote now and then (protocol="tabledap, response="csv"), left the example's values in, or wrote a script of
+// its own without the recipe's settings. A setting the model broke (an odd number of double quotes, a bracket left open)
+// keeps the recipe's. An answer cut off at the model's token limit inside the block keeps all but its last line's.
 const PYTHON_BLOCK = /```python\n([\s\S]*?)```/;
+const SITE_PLACES = { RS01SUM1: [44.57, -125.15], RS01: [44.53, -125.39], RS03AX: [45.83, -129.75], RS03: [45.94, -130.0], CE02: [44.64, -124.31], CE04: [44.37, -124.95] };
 const OPEN_PYTHON_BLOCK = /```python\n([\s\S]*?)(?:```|$)/;
 function settings(code) {
   const lines = code.split("\n"), found = new Map();
@@ -642,20 +790,238 @@ function settings(code) {
     while (depth > 0 && end + 1 < lines.length) { end += 1; depth += opened(lines[end]); }
     const name = m[1].replace(/\s+/g, "");
     if (!found.has(name)) found.set(name, { start: i, end, text: lines.slice(i, end + 1) });
-    i = end;
+    if (depth > 0) found.delete(name);
+    else i = end;
   }
   return found;
 }
+// Beside a task recipe, the instrument's download recipe gives its dataset, stream and variables, not another script to copy.
+const withoutScripts = (text) => String(text || "").replace(/```python\n[\s\S]*?```\n?/g, "").replace(/^Tested \d{4}-\d\d-\d\d: the script ran .*\n?/gm, "");
+// What the model sees of a task's script: its settings, with their comments. With the whole script before it, it copied
+// that now and then, example values and all; the steps say what the rest does.
+export function settingsShown(recipeText) {
+  const text = String(recipeText || ""), tested = PYTHON_BLOCK.exec(text), change = (/^To change:.*$/m.exec(text) || [])[0];
+  if (!tested || !change) return text;
+  const at = [...settings(tested[1])].filter(([name]) => name.split(",").some((n) => new RegExp(`\\b${n}\\b`).test(change))).map(([, where]) => where);
+  if (!at.length) return text;
+  const lines = tested[1].split("\n"), keep = new Set();
+  for (const { start, end } of at) {
+    for (let i = start; i <= end; i += 1) keep.add(i);
+    for (let i = start - 1; i >= 0 && /^#/.test(lines[i]); i -= 1) keep.add(i);
+    for (let i = end + 1; i < lines.length && /^\s*#/.test(lines[i]); i += 1) keep.add(i);
+  }
+  return text.replace(PYTHON_BLOCK, () => `The script's settings, with its example's values:\n\`\`\`python\n${lines.filter((_, i) => keep.has(i)).join("\n")}\n\`\`\``);
+}
 export function withTestedScript(answer, recipeText) {
   const tested = PYTHON_BLOCK.exec(String(recipeText || "")), written = OPEN_PYTHON_BLOCK.exec(String(answer || ""));
-  if (!tested || !written) return answer;
+  if (!tested) return answer;
+  if (!written) return `${String(answer).trimEnd()}\n\n${tested[0]}`;   // no setting changed: the script as it is
   const cut = !written[0].endsWith("```"), last = written[1].split("\n").length - 1;
   const mine = new Map([...settings(written[1])].filter(([, at]) => !cut || at.end < last)), lines = tested[1].split("\n");
   const balanced = (text) => text.every((line) => (line.replace(/\\"/g, "").match(/"/g) || []).length % 2 === 0);
-  const edits = [...settings(tested[1])].filter(([name]) => mine.has(name) && balanced(mine.get(name).text))
+  const change = (/^To change:.*$/m.exec(String(recipeText)) || [])[0];   // its other constants (a table of visits, a URL) are not settings
+  const named = (name) => !change || name.split(",").some((n) => new RegExp(`\\b${n}\\b`).test(change));
+  const edits = [...settings(tested[1])].filter(([name]) => mine.has(name) && named(name) && balanced(mine.get(name).text))
     .sort((a, b) => b[1].start - a[1].start);
-  for (const [name, at] of edits) lines.splice(at.start, at.end - at.start + 1, ...mine.get(name).text);
+  // pandas and ERDDAP both read "3h"; "3hours" and "1 day" fail in one or the other (a script that says "1day" itself needs that form)
+  const period = (text) => text.map((line) => line.replace(/^(AVERAGE\s*=\s*")(\d+)\s*(hour|day)s?"/i, (m, head, n, unit) =>
+    unit.toLowerCase() === "hour" ? `${head}${n}h"` : /"1day"/.test(tested[1]) ? `${head}${n}day"` : `${head}${n}D"`));
+  for (const [name, at] of edits) lines.splice(at.start, at.end - at.start + 1, ...period(mine.get(name).text));
+  // The site's latitude and longitude follow from the dataset chosen, so they are not left to the model.
+  const dataset = lines.map((line) => /^(?:DATASET|PROFILER)\s*=\s*["'](?:ooi-)?([a-z0-9]{8})/i.exec(line)).find(Boolean)?.[1].toUpperCase();
+  const place = Object.entries(SITE_PLACES).find(([site]) => dataset?.startsWith(site))?.[1];
+  if (place) lines.forEach((line, i) => { lines[i] = line.replace(/^LAT(\s*,\s*LON)?\s*=\s*[-\d.]+(?:\s*,\s*[-\d.]+)?/, (_, lon) => lon ? `LAT, LON = ${place.join(", ")}` : `LAT = ${place[0]}`); });
   return String(answer).replace(OPEN_PYTHON_BLOCK, () => "```python\n" + lines.join("\n") + "```");
+}
+
+// What the Worker works out from the question for the model: the asked span as the script's own settings, a distance in
+// REGION's degrees, a band in Hz, and the instrument its words fit.
+const codeBlock = (lines) => `\`\`\`python\n${lines.join("\n")}\n\`\`\``;
+const askedRadius = (question) => {   // REGION's radius in degrees, from km or miles
+  const m = question.match(/\b(\d+(?:\.\d+)?)\s?(km|kilomet(?:er|re)s?|miles?)\b/i);
+  return m && [m[0], Math.round(m[1] * (/^k/i.test(m[2]) ? 1 : 1.609) / 11.12) / 10];
+};
+const eventMagnitude = (question) => {   // "the M5.6 earthquake of 24 June 2026": searched a little lower, the catalogue may have 5.59
+  const m = question.match(/\b(?:the|an?)\s+(?:magnitude|M[wL]?)\s?(\d(?:\.\d+)?)\s+(?:earthquake|quake|event)\b(?!s)/i);
+  return m && [m[0], String(Math.round((m[1] - 0.3) * 10) / 10)];
+};
+const askedMagnitude = (question) => {   // the smallest magnitude wanted: "M4.5 or larger", "M5+", "above magnitude 6"
+  const m = question.match(/\b(?:magnitudes?|M[wL]?)\s?(?:of\s)?(\d(?:\.\d+)?)(?:\s?\+|\s(?:(?:or|and)\s)(?:larger|greater|above|more|over|up|bigger|higher|stronger)\b)/i)
+    || question.match(/\b(?:at least|above|over|(?:larger|greater|bigger|stronger) than|≥|>=?)\s?(?:a\s)?(?:magnitude|M[wL]?)\s?(\d(?:\.\d+)?)\b/i);
+  return m && [m[0], m[1]];
+};
+const kiloHertz = (question) => question.match(/\b(\d+(?:\.\d+)?)\s*(?:khz)?\s*(?:-|–|to|and)\s*(\d+(?:\.\d+)?)\s*khz\b/i);
+function settingHints(question, recipeText, instruments, today) {
+  const has = (name) => new RegExp(`^${name}\\b`, "m").test(recipeText);
+  const radius = has("REGION") && askedRadius(question);
+  const khz = has("FMIN") && kiloHertz(question);
+  return { span: spanSettings((PYTHON_BLOCK.exec(recipeText) || [])[1], askedSpan(question, today)),
+    hints: (radius ? `${radius[0]} is ${radius[1]} degrees, the unit of REGION's radius. ` : "")
+      + (khz ? `${khz[0]} is ${khz[1] * 1000} to ${khz[2] * 1000} Hz. ` : "")
+      + (instruments.length ? `The question's words fit ${instruments.length > 1 ? "these instruments" : "this instrument"}: ${instruments.map((i) => `${i.name}, ${i.refdes} (an ERDDAP dataset of its own would be ooi-${i.refdes.toLowerCase()})`).join("; ")}. Where a setting names an instrument the question asks for, use ${instruments.length > 1 ? "the one it means" : "this one"}, in the script's form. ` : "") };
+}
+
+// The settings as a form to fill in, a line each: the question's words, then the value they ask for. Asked for the changed
+// lines of a script, Qwen wrote most of them out, a value of its own among them now and then; a line without the question's
+// words is dropped here, and the span is the Worker's own.
+const formNames = (recipeText, span) => {
+  const tested = PYTHON_BLOCK.exec(String(recipeText || "")), change = (/^To change:.*$/m.exec(String(recipeText || "")) || [])[0];
+  if (!tested || !change) return null;
+  const own = new Set([...settings(span.join("\n")).keys()]);
+  return new Map([...settings(tested[1])].filter(([name]) => !own.has(name) && name.split(",").some((n) => new RegExp(`\\b${n}\\b`).test(change))));
+};
+// Each setting as the script has it, with its comments: the lines after it up to the next, and any above it.
+function settingLines(recipeText, names) {
+  const lines = PYTHON_BLOCK.exec(recipeText)[1].split("\n");
+  return [...names.values()].map(({ start, end }) => {
+    let from = start, to = end;
+    while (from > 0 && /^#/.test(lines[from - 1])) from -= 1;
+    while (/^\s+#/.test(lines[to + 1] || "")) to += 1;
+    return lines.slice(from, to + 1).join("\n");
+  }).join("\n");
+}
+export function settingsFormPrompt({ question, evidence, recipeText, instruments = [], today = new Date().toISOString().slice(0, 10) }) {
+  const { span, hints } = settingHints(question, recipeText, instruments, today), names = formNames(recipeText, span);
+  if (!names?.size) return null;
+  const list = [...names.keys()].map((name) => name.replace(/,/g, ", ")), change = /^To change:.*$/m.exec(recipeText)[0];
+  return `Retrieved RCA Atlas evidence:\n\n${evidence}\n\n---\nThe record marked (task recipe) has a tested Python script; its settings are to be fitted to a question. These are the settings, with the example's values:\n${settingLines(recipeText, names)}\n${change}\n\nFill in a form, one line of three parts for each setting, in the same order: the setting's name, the question's own words about it, and the value those words ask for.\nAn example of the form, for another script and the question "weekly mean oxygen at 80 m, gaps over 3 days marked":\nMIN_GAP_DAYS | gaps over 3 days | 3\nAVERAGE | weekly mean | "7D"\nSMOOTH | none | keep\nJudge each setting by its comment. Where the question has no words about a setting, write none | keep: the script's own value was tested. The script's own values are only its example: one that does not fit the question's words must be changed. Write a value in the script's own form (a string stays a string, a list a list), whole, on one line and with no comment. Use only station codes, channels, dataset IDs and variable names the evidence gives. ${hints}${span.length ? `The time is already set (${span.join("; ")}). ` : ""}Today is ${today} (UTC).\n\nThe question: ${question}\n\nWrite only the form's ${list.length} line${list.length > 1 ? "s" : ""}, for ${list.join("; ")}.`;
+}
+const wordsOf = (text) => (String(text || "").toLowerCase().match(/[a-z]{3,}|\d+(?:\.\d+)?/g) || [])
+  .filter((w) => !["the", "and", "for", "with", "from"].includes(w)).map((w) => /^\d/.test(w) ? String(Number(w)) : w);
+// Python's kind of a value, and the parts of a list or tuple (none of them nested).
+const kindOf = (v) => /^(?:None|True|False)$/.test(v) ? "word" : /^[-+]?[\d.]+(?:e-?\d+)?$/i.test(v) ? "number" : /^(["'])(?:(?!\1).)*\1$/.test(v) ? "string"
+  : /^\[.*\]$/s.test(v) ? "list" : /^\(.*\)$/s.test(v) ? "tuple" : /^(?:\{.*\}|dict\(.*\))$/s.test(v) ? "dict" : /^[\w.]+\(.*\)$/s.test(v) ? "call" : "";
+const partsOf = (v) => v.split(/,(?![^([{]*[)\]}])/).map((x) => x.trim()).filter(Boolean);
+const bare = (v) => v.replace(/^(["'])(.*)\1$/s, "$2");
+// A value in the example's form: a list for a comma-separated string or the other way round, a word without its quotes, a
+// number or a date in them. Null when it is something else altogether.
+function inForm(value, example) {
+  const want = kindOf(example), text = bare(value).trim();
+  if (text === "None" || (want !== "string" && /^(?:list|tuple|call)$/.test(kindOf(text)))) value = text;   // quotes around the whole value
+  const have = kindOf(value);
+  if (example === "None") return kindOf(text) === "number" ? text : have ? value : /^[\w.?*:-]+$/.test(value) ? `"${value}"` : null;
+  if (value === "None") return value;
+  if (want === "call") {
+    const [, call] = /^([\w.]+)\(/.exec(example), t = /^(\d{4})-(\d\d)-(\d\d)(?:[T ](\d\d):(\d\d)(?::(\d\d)(?:\.\d+)?)?)?Z?$/.exec(text);
+    if (have === "call") return value;
+    return !t ? null : /UTCDateTime/.test(call) ? `${call}("${text.replace(" ", "T")}")` : `${call}(${t.slice(1).filter(Boolean).map(Number).join(", ")})`;
+  }
+  if (want === "string") return have === "list" ? `"${partsOf(value.slice(1, -1)).map(bare).join(",")}"` : have === "string" ? value : /^[\w.?*:, -]+$/.test(value) ? `"${value}"` : null;
+  if (want === "number") return kindOf(text) === "number" ? text : null;
+  const pair = /^\[\s*\(/.test(example) && /^\D*([\d.]+)\D+([\d.]+)\D*$/.exec(value);   // one band, for a list of them
+  if (pair) return `[(${pair[1]}, ${pair[2]})]`;
+  if (want === "list" && (have === "string" || !have) && /^\[\s*["']/.test(example)) return `[${partsOf(text).map((v) => `"${bare(v)}"`).join(", ")}]`;
+  if (want === "list" || want === "tuple") return have === "list" || have === "tuple" ? value : null;
+  return have === want ? value : null;
+}
+function editsApart(a, b) {   // Levenshtein's distance
+  let row = [...Array(b.length + 1).keys()];
+  for (let i = 1; i <= a.length; i += 1) {
+    const last = row; row = [i];
+    for (let j = 1; j <= b.length; j += 1) row[j] = Math.min(last[j] + 1, row[j - 1] + 1, last[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  }
+  return row[b.length];
+}
+export function filledSettings(form, { question, recipeText, instruments = [], refdes = [], today = new Date().toISOString().slice(0, 10) }) {
+  const { span } = settingHints(question, recipeText, [], today), names = formNames(recipeText, span);
+  if (!names) return null;
+  // Once the span is set, its words decide nothing else: "for 30 minutes" is not the averaging too.
+  const asked = new Set(wordsOf(question)), beside = span.length ? new Set(wordsOf(besidesSpan(question))) : asked;
+  const uncommented = (line) => /^((?:[^#"']|"[^"]*"|'[^']*')*)#/.exec(line)?.[1] ?? line;
+  const tested = (name) => names.get(name).text.map(uncommented).join("\n").replace(/^[^=]*=\s*/, "").trim();
+  const shown = (name) => settingLines(recipeText, new Map([[name, names.get(name)]]));   // with its comments: the values it can take
+  const rows = String(form || "").split("\n").map((row) => row.split("|").map((x) => x.trim())).filter((row) => row.length >= 2);
+  const nameOf = (text) => text.replace(/[\s`*]+|^[-\d.]+/g, "");
+  const whole = (name) => names.has(name) ? name : [...names.keys()].find((n) => n.split(",").includes(name));   // STATION, of NETWORK, STATION
+  const known = rows.filter(([left]) => whole(nameOf(left)));
+  if (!known.length && rows.length !== names.size) return null;
+  const found = new Map();
+  (known.length ? known : rows).forEach(([left, ...rest], i) => {
+    const name = known.length ? nameOf(left) : [...names.keys()][i], all = whole(name), example = partsOf(tested(all));   // the rows in order, unnamed
+    const words = rest.length > 1 ? rest[0] : "", value = (rest.length > 1 ? rest.slice(1).join("|") : rest[0]).replace(/\|\s*$/, "").trim().replace(/^`+|`+$/g, "").replace(/^[A-Z][A-Z0-9_, ]*=(?!=)\s*/, "").trim().replace(/^(["'])None\1$/, "None");
+    if (!value || /^["']?(?:keep|none given)\b/i.test(value) || (value === "None" && !/\bNone\b/.test(shown(all)))) return;
+    if (/^(?:OUTPUT|CATALOG|SOURCE|CABLE|FIBER|EXPERIMENT)$/.test(all) && !shown(all).includes(`"${bare(value)}"`)) return;
+    // The row must rest on the question: on its words, a code or number of its own, or the instrument they name.
+    const own = (value.match(/[A-Z]{2,}[A-Z0-9]*\d\w*/g) || []).some((code) => new RegExp(`\\b${code}\\b`, "i").test(question))
+      || instruments.some((it) => value.toUpperCase().includes(it.refdes));
+    const said = /^\W*none\W*$/i.test(words) ? [] : wordsOf(words), numbers = said.length && said.every((w) => /^\d/.test(w));
+    const from = /\d{4}-\d\d/.test(value) ? asked : beside;
+    if (!own && !(numbers ? said.every((w) => from.has(w)) : said.some((w) => from.has(w)))) return;
+    // An earthquake's own time and place are the catalogue's to give, unless the question has its clock time.
+    if (/^EVENTS?$/.test(all) && names.has("QUERY") && !/\d:\d\d/.test(question)) return;
+    let fitted;
+    if (all.includes(",")) {
+      const mine = partsOf(/^[([].*[)\]]$/s.test(value) ? value.slice(1, -1) : value), at = all.split(",").indexOf(name), set = found.get(all)?.parts || [...example];
+      if (at >= 0) set[at] = inForm(mine[mine.length === set.length ? at : 0] || "", example[at]);
+      else if (mine.length === set.length) mine.forEach((v, j) => { set[j] = inForm(v, example[j]); });
+      else if (all === "NETWORK,STATION" && mine.length === 1) set[1] = inForm(mine[0], example[1]);   // the station alone
+      else return;
+      if (set.some((v) => v === null)) return;
+      fitted = { parts: set, text: set.join(", ") };
+    } else fitted = { text: inForm(value, tested(all)) };
+    if (fitted.text && fitted.text !== tested(all)) found.set(all, { ...fitted, words: words.replace(/^["'“]+|["'”]+$/g, "") });
+  });
+  // The stations the question names are the script's, whatever the form made of them.
+  const codes = [...new Set((question.toUpperCase().match(/\b(?:AX(?:AS|BA|CC|EC|ID)\d|HYS(?:B1|1[1-4]))\b/g) || []))];
+  for (const name of codes.length ? ["NETWORK,STATION", "STATIONS"].filter((n) => names.has(n)) : []) {
+    const example = tested(name), now = found.get(name)?.text || example;
+    if (name === "STATIONS" ? codes.every((c) => now.includes(c)) && found.has(name) : now.includes(codes[0])) continue;
+    const text = name === "STATIONS" ? (kindOf(example) === "list" ? `[${codes.map((c) => `"${c}"`).join(", ")}]` : `"${codes.join(",")}"`) : `"OO", "${codes[0]}"`;
+    if (text !== example) found.set(name, { text, words: codes.join(", ") });
+  }
+  // A band in kHz, in the script's Hz.
+  const khz = names.has("FMIN,FMAX") && kiloHertz(question);
+  if (khz) found.set("FMIN,FMAX", { text: `${khz[1] * 1000}, ${khz[2] * 1000}`, words: khz[0] });
+  const radius = found.get("REGION") && askedRadius(question);
+  if (radius) found.get("REGION").text = found.get("REGION").text.replace(/,\s*[\d.]+\s*\)$/, `, ${radius[1]})`);
+  // Where to search is the question's: a centre far from Axial for "at the Axial hydrophones", or for no place at all, is invented.
+  const centre = found.has("REGION") && !radius && /\(\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)/.exec(found.get("REGION").text);
+  if (centre) {
+    const near = Math.abs(centre[1] - 45.95) < 2 && Math.abs(Math.abs(centre[2]) - 130) < 2;
+    const place = wordsOf(found.get("REGION").words).filter((w) => /^[a-z]/.test(w) && beside.has(w) && !/^(?:axial|earthquakes?|quakes?|events?|magnitude|hydrophones?|seismometers?|stations?)$/.test(w) && !MONTHS.includes(w.slice(0, 3)));
+    if (!near && !place.length) found.delete("REGION");
+  }
+  // A seafloor ADCP's bins are not the example platform's: with no depth asked, all of them (less the top tenth of the water).
+  const adcp = names.has("DEPTHS") && /^["'](CE02|CE04|RS\d\d)\w{4}-(?:LJ|MJ)/i.exec(found.get("DATASET")?.text || "");
+  if (adcp && !/\d\s?(?:m|met(?:er|re)s?)\b/i.test(question)) found.set("DEPTHS", { text: { CE02: "(10, 80)", CE04: "(60, 580)" }[adcp[1].toUpperCase()] || "(0, 3000)", words: "" });
+  // An instrument's code with a letter lost or changed ("lj1c" for "lj01c") is the one it is nearest to.
+  for (const row of found.values()) row.text = row.text.replace(/\b(?:RS|CE)\d\d[A-Z]{2,5}\d?-[A-Z]{1,3}\d{1,3}[A-Z]?-[A-Z0-9]{1,3}-[A-Z0-9]{8,11}\b/gi, (code) => {
+    const mine = code.toUpperCase();
+    if (!refdes.length || refdes.includes(mine) || recipeText.toUpperCase().includes(mine)) return code;
+    const [best, next] = refdes.filter((known) => known.slice(-3) === mine.slice(-3)).map((known) => [editsApart(mine, known), known]).sort((x, y) => x[0] - y[0]);
+    return best?.[0] <= 2 && !(next?.[0] <= best[0]) ? (code === code.toLowerCase() ? best[1].toLowerCase() : best[1]) : code;
+  });
+  const magnitude = askedMagnitude(question);
+  if (magnitude && names.has("MIN_MAGNITUDE")) found.set("MIN_MAGNITUDE", { text: magnitude[1], words: magnitude[0] });
+  const least = magnitude || eventMagnitude(question);
+  if (least && names.has("QUERY")) {
+    const row = found.get("QUERY"), text = (row?.text || tested("QUERY")).replace(/(minmagnitude["']?\s*[=:]\s*)[\d.]+/, `$1${least[1]}`);
+    if (text !== tested("QUERY")) found.set("QUERY", { text, words: row?.words || least[0] });
+  }
+  // A profiler's CTD against a fixed one: which of the two instruments the question names is on the moving profiler.
+  const moving = instruments.filter((it) => /-(?:SF|DP)\d/.test(it.refdes)), still = instruments.filter((it) => !moving.includes(it));
+  if (names.has("PROFILER") && names.has("FIXED") && moving.length === 1 && still.length === 1) {
+    for (const [name, [it]] of [["PROFILER", moving], ["FIXED", still]]) found.set(name, { text: `"ooi-${it.refdes.toLowerCase()}"`, words: found.get(name)?.words });
+  }
+  const lines = [...names.keys()].filter((name) => found.has(name)).map((name) => {
+    const { text, words } = found.get(name), quoted = wordsOf(words).some((w) => asked.has(w));
+    return `${name.replace(/,/g, ", ")} = ${text}${quoted ? `   # asked: ${words.replace(/["`]/g, "")}` : ""}`;   // an odd quote mark there lost the whole line
+  });
+  const query = span.find((s) => / in QUERY$/.test(s));
+  if (query) {
+    const at = lines.findIndex((line) => /^QUERY\b/.test(line)), base = at >= 0 ? lines[at] : names.has("QUERY") && `QUERY = ${tested("QUERY")}`;
+    const [, start, end] = /starttime="([^"]*)", endtime="([^"]*)"/.exec(query);
+    if (base) lines.splice(at >= 0 ? at : lines.length, 1, base.replace(/(starttime["']?\s*[=:]\s*)["'][^"']*["']/, `$1"${start}"`).replace(/(endtime["']?\s*[=:]\s*)["'][^"']*["']/, `$1"${end}"`));
+  }
+  return [...span.filter((s) => s !== query), ...lines.map((line) => line.replace(/^(REGION\s*=\s*\(\s*[\d.]+\s*,\s*)(1\d\d)/, "$1-$2"))];   // every place here is west
+}
+// The answer with its script where the model put SCRIPT (or wrote code all the same), or after its first paragraph.
+export function withFilledSettings(answer, lines) {
+  const text = String(answer || ""), block = codeBlock(lines);
+  if (OPEN_PYTHON_BLOCK.test(text)) return text.replace(OPEN_PYTHON_BLOCK, () => block).replace(/^\W*SCRIPT\W*$\n?/m, "");
+  if (/^\W*SCRIPT\W*$/m.test(text)) return text.replace(/^\W*SCRIPT\W*$/m, () => `\n${block}\n`).replace(/\n{3,}/g, "\n\n");
+  const [first, ...rest] = text.trim().split(/\n\s*\n/);
+  return [first, block, ...rest].join("\n\n");
 }
 
 // Code mode with no tested recipe for the question: say which tasks have one, rather than write untested code.
@@ -798,6 +1164,10 @@ export function isOrientationQuestion(question) {
     && /\b(?:seism\w*|obs|stations?|components?|channels?|horizontals?|geophones?|(?:AX|HY|CZ)[A-Z]{1,3}\d)\b/i.test(q);
 }
 
+// "Which channels does AXEC1 record?", "what are the channels and sample rates at HYSB1?": a seismic station's channels.
+export const asksStationChannels = (question) => /\bchannels?\b|\bsampl(?:e|ing) rates?\b/i.test(String(question || ""))
+  && /\b(?:seism\w*|obs|stations?|(?:AX|HY|CZ)[A-Z]{1,3}\d)\b/i.test(String(question || "")) && !isOrientationQuestion(question);
+
 // An orientation question that asks which stations are wrong ("which stations have misoriented components?", "not
 // oriented to north", "alignment issues"), not how they all point.
 export function isOrientationIssueQuestion(question) {
@@ -883,6 +1253,14 @@ export function withStationName(hit, stations) {
   return station ? { ...hit, text: `(This is the record of station ${station}, OO.${station} on EarthScope: ${refdes}.)\n${hit.text || ""}` } : hit;
 }
 
+// A calibration record without its coefficients, for a question that asks which calibration or when, not its values: with
+// them it runs to 10,000 characters, and the newest calibrations were cut from the evidence.
+const COEFFICIENT_WORDS = /\bcoefficients?\b|\bvalues?\b|\bconstants?\b|\bscale factors?\b|\bslopes?\b(?! base)|\boffsets?\b|\bCC_\w+/i;
+export function calibrationDates(hit, question) {
+  if (!/^ooi_assets_calibration_/.test(String(hit?.chunk_id || "")) || COEFFICIENT_WORDS.test(String(question || ""))) return hit;
+  return { ...hit, text: String(hit.text || "").replace(/^(Calibration \d{4}-\d\d-\d\d of [^\n]*?): CC_[^\n]*$/gm, "$1.") };
+}
+
 export function assetChunkIds(question, directory, instrumentIds = {}) {
   const q = String(question || "");
   if (!directory || !isAssetQuestion(q)) return [];
@@ -894,12 +1272,13 @@ export function assetChunkIds(question, directory, instrumentIds = {}) {
   const family = (type) => (/Camera/.test(type.source) ? "camera" : /Hydrophone|Acoustic Receiver/.test(type.source) ? "hydrophone"
     : /Seismometer/.test(type.source) ? "seismometer" : /Sonar/.test(type.source) ? "sonar" : null);
   const types = [], families = new Set();
-  for (const [asked, type] of ASSET_TYPES) {
+  for (const [asked, type] of [...ASSET_TYPES, ...ASSET_ONLY_TYPES]) {
     if (!asked.test(q) || (family(type) && families.has(family(type)))) continue;
     if (/Profiler vehicle/.test(type.source) && types.length) continue;
     types.push(type);
     if (family(type)) families.add(family(type));
   }
+  if (!types.length && places && PLAIN_PRESSURE[0].test(q)) types.push(PLAIN_PRESSURE[1]);
   const codesNamed = [...q.matchAll(/\b([A-Z][A-Z0-9]{3,4})s?\b/g)].map((m) => m[1]);
   if (codesNamed.length && types.length > 1) {
     // A code names its type outright ("VEL3D", "CAMHD"): keep the types its instruments have.
@@ -1087,7 +1466,7 @@ export function withRangeNote(hit, codes) {
   return hit;
 }
 
-export function answerPrompt({ question, evidence, sources, mode, product = null, access = false, stations = [], today = new Date().toISOString().slice(0, 10) }) {
+export function answerPrompt({ question, evidence, sources, mode, product = null, access = false, stations = [], instruments = [], filled = null, today = new Date().toISOString().slice(0, 10) }) {
   const recipes = /\(download recipe\) \| sources:/.test(evidence);
   const task = /\(task recipe\) \| sources:/.test(evidence);
   const typeOverview = /^Where to download .* data: every .* \(download recipe\) \| sources:/m.test(evidence);
@@ -1151,11 +1530,16 @@ export function answerPrompt({ question, evidence, sources, mode, product = null
     ? `Records marked (download recipe) give, for one instrument, its tested routes to the data, easiest first, each with a Python script. Answer with the route that best fits what was asked: the one marked Easiest unless the question wants something it does not give (every sample or a variable only another route has; the original files; waveforms). Say in one sentence why that route. Then write one complete Python script for the asked instrument, variables and timeframe, in a single \`\`\`python fenced block: copy that route's script from the recipe and change only its START and END (and its VARIABLES or e.variables to the asked ones, using only variable names the recipe lists). Times are UTC, and today is ${today}; when the question gives no timeframe, use the last day before the recipe's coverage ends and say so. Never invent a dataset ID, stream, variable, URL or file name the recipe does not give, and never put a password, username or token in a script. After the script, one line each for at most two other routes the recipe gives. Cite the recipe. `
     + (typeOverview ? "The question names no place, and the record headed Where to download ... data: every ... lists every instrument of that type. Begin by saying how many there are and, in one hyphen bullet each, where each one is and what it is on (seafloor, the 200 m platform, or a profiler), with its dataset ID or other easiest route, as that record gives them. Then give the script from the example recipe for its instrument, saying which instrument it is for, and say in one sentence that for another instrument the script changes only the dataset ID (and the variable names, which that instrument's own recipe lists). Ask no question back. " : "")
     : "";
+  const { span: asked, hints } = task ? settingHints(question, evidence.slice(evidence.search(/\(task recipe\) \| sources:/)), instruments, today) : { span: [], hints: "" };
+  const spanLine = asked.length ? `The time the question asks for, worked out for this script (an END is the first moment after the span, so that its last day is whole), is ${asked.map((s) => `\`${s}\``).join(" and ")}: write exactly that. ` : "";
   // A task recipe: its tested script, changed only where its To change line says, every processing step kept.
   const taskInstruction = task
-    ? `The record marked (task recipe) gives, for the asked task, its steps, a Python script that was run, what to change in it, its pitfalls and the instruments it works for; a record marked (download recipe), when there is one, gives the asked instrument's channels or dataset. Begin with two or three sentences on what the script does and why each processing step is there, as the recipe's steps say. Then write one complete Python script in a single \`\`\`python fenced block: copy the task recipe's script and change only the values its To change line names, to the asked station or instrument, channels, time and parameters, using only station codes, channels, dataset IDs and variable names the evidence gives. Keep every processing step and comment of the script. When the question gives no time, keep the script's example time and say so. Never invent a station, channel, dataset ID, URL or parameter the evidence does not give, and never put a password, username or token in a script. Today is ${today} (UTC): a time such as yesterday or last week is counted from it. After the script, at most three hyphen bullets from the recipe's pitfalls that matter for what was asked; end there, with no note on what the evidence lacks, as the script fetches the data itself. Cite the task recipe, and cite a paper where a value comes from it. `
+    ? `The record marked (task recipe) gives, for the asked task, its steps, the settings of a Python script that was run, what to change in them, its pitfalls and the instruments it works for; a record marked (download recipe), when there is one, gives the asked instrument's channels or dataset. Begin with two or three sentences on what the script does and why each processing step is there, as the recipe's steps say. Then write the script's settings for this question in a single \`\`\`python fenced block: only the settings lines that change, not the rest of the script, because the tested script is put around them before the user sees it (so do not mention that it is left out). Go through the names in its To change line one by one, and for each one that the question decides (the instrument, station or dataset and its place's latitude and longitude, the depths, the channel, the time, the averaging or sampling, the magnitude, the region, how many images) write its whole line as the script has it, NAME = value, with the asked value in the script's own form (a string stays a string, a list a list), and put above it a comment line with the question's own words that decide it, then give the value those words ask for, as in\n# asked: gaps over 3 days\nMIN_GAP_DAYS = 3\nLeave out a name the question has no words for: the script keeps its own value. The script's own values are only its example: one that does not fit the question's words must be changed. The block begins with a setting, not with an import. Use only station codes, channels, dataset IDs and variable names the evidence gives. When the question gives no time, keep the script's example time and say so. Never invent a station, channel, dataset ID, URL or parameter the evidence does not give, and never put a password, username or token in a script. Today is ${today} (UTC): a time such as yesterday or last week is counted from it. ${spanLine}${hints}After the script, at most three hyphen bullets from the recipe's pitfalls that matter for what was asked; end there, with no note on what the evidence lacks, as the script fetches the data itself. Cite the task recipe, and cite a paper where a value comes from it. `
     : "";
-  const compactInstruction = task ? taskInstruction : recipes ? recipeInstruction : access ? accessInstruction : mode === "compact"
+  const filledInstruction = task && filled
+    ? `The record marked (task recipe) gives, for the asked task, its steps, the settings of a Python script that was run, its pitfalls and the instruments it works for. The script answers this question with these settings changed, already worked out:\n${codeBlock(filled)}\nBegin with two or three sentences on what the script does and why each processing step is there, as the recipe's steps say; the script's run gives the result, so do not look for it in the evidence or say that it is missing. Then write SCRIPT on a line of its own, where the script will be put (write no code yourself). After it, at most three hyphen bullets from the recipe's pitfalls that matter for what was asked; end there, with no note on what the evidence lacks, as the script fetches the data itself.${asked.length ? "" : " When the question gives no time, say that the script keeps its example's."} Cite the task recipe, and cite a paper where a value comes from it. `
+    : "";
+  const compactInstruction = task ? filledInstruction || taskInstruction : recipes ? recipeInstruction : access ? accessInstruction : mode === "compact"
     ? `This is a data-availability, download, or list question. ${namedProductInstruction} Give a one-sentence direct answer. Then, for each dataset or experiment, one plain line naming it by its source's title, with its years, coverage and file formats, cited with its source number; when one dataset has several numbered sources (download routes), add one hyphen bullet per source, giving its name and only what the evidence ties to that source itself. Sub-folders that the evidence names inside one source (such as the 2021 dataset's OptaSense and Silixa folders) are described in one bullet of that dataset, not bullets of their own. Add one bullet for the folder layout or a caveat (such as very many files per day) when the evidence gives one. Include every numbered download source; never drop one. Leave out evidence that is not a downloadable dataset (papers, methods, policies) entirely, without remarking on it. Use no capability descriptions, deployment background, or calibration details. Keep the whole answer under 230 words. The interface links each cited source.`
     : "Write a complete, useful research answer from the evidence, but do not pad it with loosely related instruments, background, or speculation. For an instrument inventory question, identify every matching named instrument record you can support, then describe its identity, site or location, capabilities or measurements, and where its data are available when the evidence provides that. Never infer that a sensor type is absent merely because it is not in a partial evidence set; say that the retrieved evidence is incomplete instead.";
   const formatInstruction = recipes || task

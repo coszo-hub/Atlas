@@ -5,8 +5,9 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from scipy.signal import hilbert
-from obspy import UTCDateTime
+from obspy import Stream, UTCDateTime
 from obspy.clients.fdsn import Client
+from obspy.clients.fdsn.header import FDSNNoDataException
 from obspy.geodetics import gps2dist_azimuth
 
 NETWORK = "OO"
@@ -48,7 +49,7 @@ def components(sta, t):
     return (chans["Z"], one, two) if one and two and "Z" in chans else None
 
 
-# 3. Each earthquake at each station, one bulk request per station: from 10 minutes before the origin (the noise) to
+# 3. Each earthquake at each station, in bulk requests of five: from 10 minutes before the origin (the noise) to
 #    the Rayleigh wave's passing (its arrival at 4.2 km/s to its end at 3.0 km/s).
 rows = []
 for net in inv:
@@ -61,11 +62,16 @@ for net in inv:
                 jobs.append((ev, comp, baz, dist_m / 1000, ev["time"] + dist_m / 4200, ev["time"] + dist_m / 3000))
         if not jobs:
             continue
-        try:
-            st_all = client.get_waveforms_bulk([(NETWORK, sta.code, "*", c[0].code[:2] + "?", ev["time"] - 900, t2 + 300)
-                                                for ev, c, _, _, _, t2 in jobs])
-        except Exception as error:   # FDSNNoDataException: no data then
-            print(f"{sta.code}: no data ({type(error).__name__})")
+        st_all = Stream()
+        for k in range(0, len(jobs), 5):   # five earthquakes a request: EarthScope gives up on one that takes over a minute
+            try:
+                st_all += client.get_waveforms_bulk([(NETWORK, sta.code, "*", c[0].code[:2] + "?", ev["time"] - 900, t2 + 300)
+                                                     for ev, c, _, _, _, t2 in jobs[k:k + 5]])
+            except FDSNNoDataException:
+                pass
+            except Exception as error:
+                print(f"{sta.code}: a request failed ({type(error).__name__}), not necessarily no data: run it again")
+        if not st_all:
             continue
         for ev, (z, one, two), baz, dist_km, t1, t2 in jobs:
             st = st_all.slice(ev["time"] - 900, t2 + 300).copy()

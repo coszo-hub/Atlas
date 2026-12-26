@@ -3,7 +3,7 @@
 // and returns stable corpus citations, never a Gemini key or Graph-RAG API key.
 
 import { leftOut, whereMeasured, whereMeasuredRecords, withSummary } from "./sensors.js";
-import { RECIPE_COLLECTION, TASK_COLLECTION, taskRecipeIds, coszoSensorIds, withRangeNote, withoutOffRouteAccess, isAxialRecord, isCoszoRecord, isMarginQuestion, offMargin, marginAssets, codeModeAnswer, isNonGeophysicalRequest, NON_GEOPHYSICAL_ANSWER, withTestedScript, answerPrompt, axialDayWindow, evidencePackage, eventsInWindow, fullTextFor, interleave, isInstrumentInventoryQuestion, isDasOverview, DAS_EXPERIMENTS, locatedUntil, magnitudeFloor, isPaperUsageQuestion, asksForPapers, topicText, topicLeads, isAssetQuestion, assetChunkIds, stationDesignators, withStationName, isDataAccessQuestion, dataAccessSites, dataAccessInstruments, typeOnlyInstruments, isOrientationQuestion, orientationStations, placeStations, orientationForStations, distinctiveWords, instrumentSearch, instrumentCodes, questionCodes, askedPlace, placeDesignators, typeInventory, isStatusQuestion, statusSearch, askedType, instrumentKey, liveTargetOf, liveStatusHit, namedDas, paperKey, paperKeys, publicHit, questionParts, searchText, sourceKey, sourceKind, withPlaces, withRouteCitations, asksHys14Clock, hys14ClockRecord, hys14ClockNote, asksPrestIssues, prestIssuesRecord, namedCruises, asksCruiseDocuments, asksCruiseAssets, CRUISE_INDEX_CHUNK } from "./helpers.js";
+import { asksStationChannels, calibrationDates, RECIPE_COLLECTION, TASK_COLLECTION, taskRecipeIds, chosenTask, coszoSensorIds, withRangeNote, withoutOffRouteAccess, isAxialRecord, isCoszoRecord, isMarginQuestion, offMargin, marginAssets, codeModeAnswer, isNonGeophysicalRequest, NON_GEOPHYSICAL_ANSWER, withTestedScript, settingsFormPrompt, filledSettings, withFilledSettings, answerPrompt, axialDayWindow, evidencePackage, eventsInWindow, fullTextFor, interleave, isInstrumentInventoryQuestion, isDasOverview, DAS_EXPERIMENTS, locatedUntil, magnitudeFloor, isPaperUsageQuestion, asksForPapers, topicText, topicLeads, isAssetQuestion, assetChunkIds, stationDesignators, withStationName, isDataAccessQuestion, dataAccessSites, dataAccessInstruments, typeOnlyInstruments, isOrientationQuestion, orientationStations, placeStations, orientationForStations, distinctiveWords, instrumentSearch, instrumentCodes, questionCodes, askedPlace, placeDesignators, typeInventory, isStatusQuestion, statusSearch, askedType, instrumentKey, liveTargetOf, liveStatusHit, namedDas, paperKey, paperKeys, publicHit, questionParts, searchText, sourceKey, sourceKind, withPlaces, withRouteCitations, asksHys14Clock, hys14ClockRecord, hys14ClockNote, asksPrestIssues, prestIssuesRecord, namedCruises, asksCruiseDocuments, asksCruiseAssets, CRUISE_INDEX_CHUNK } from "./helpers.js";
 // Which OOI asset-management chunk holds which instrument, site, type, cruise year and depth band (written by
 // src/ooi_asset_management/build_asset_metadata.py).
 import ASSET_DIRECTORY from "./asset_directory.json" with { type: "json" };
@@ -392,6 +392,21 @@ async function orientationRecords(question, env) {
   }
 }
 
+// "What channels are recorded at AXEC1?": the station metadata of the stations it names or that are at the
+// place it names, three at most. The search found the inventory records and access pages, which list no channels.
+async function channelRecords(question, env) {
+  const ids = orientationStations(question, ASSET_DIRECTORY, INSTRUMENT_IDS).map((s) => `station_metadata_OO_${s}`);
+  if (!ids.length || ids.length > 3) return [];
+  try {
+    const found = await postJson(`${env.ATLAS_API_ORIGIN.replace(/\/$/, "")}/v1/chunks`, { collection_id: "station_metadata", chunk_ids: ids },
+      { "x-api-key": env.ATLAS_API_KEY });
+    return (found.hits || []).map(withRouteCitations);
+  } catch (error) {
+    console.error("channel lookup failed", error instanceof Error ? error.message : "unknown");
+    return [];
+  }
+}
+
 // A named cruise's own plan and report passages (cruise_documents): a search of the collection in the question's words
 // and the cruise's ID, keeping that cruise's passages, four a cruise, two cruises at most. A question about the
 // documents that names no cruise gets the record of which cruises have which. The asset-management record of a cruise
@@ -420,7 +435,7 @@ async function assetRecords(question, env) {
     if (!ids.length) return [];
     const found = await postJson(`${api}/v1/chunks`, { collection_id: "ooi_asset_management", chunk_ids: ids }, headers);
     const stations = stationDesignators(question, INSTRUMENT_IDS);
-    return (found.hits || []).slice(0, ids.length).map((hit) => withStationName(hit, stations)).map(withRouteCitations);
+    return (found.hits || []).slice(0, ids.length).map((hit) => calibrationDates(withStationName(hit, stations), question)).map(withRouteCitations);
   } catch (error) {
     console.error("asset search failed", error instanceof Error ? error.message : "unknown");
     return [];
@@ -474,12 +489,28 @@ export function typeRecipeIds(refdes) {
   return [...overviews, ...(example ? [example] : [])];
 }
 
-async function dataAccessRecords(question, env, code = false) {
+// The task recipe a request asks for: the keywords' (taskRecipeIds), checked with the answering model (chosenTask). Outside
+// code mode only a request the keywords match has one. If the model fails, the keywords' stands.
+const namedInstruments = (question) => dataAccessInstruments(question, ASSET_DIRECTORY).slice(0, 2)
+  .map((refdes) => ASSET_DIRECTORY.instruments.find((i) => i.refdes === refdes)).filter(Boolean);
+async function taskAsked(question, env, code, requestedModel) {
+  const [keyed = null] = taskRecipeIds(question, TASK_RECIPES, { code });
+  if (!keyed && !code) return [];
+  try {
+    const id = await chosenTask(question, TASK_RECIPES, keyed, async (prompt) => (await completePrompt(prompt, "compact", env, requestedModel)).answer, namedInstruments(question));
+    return id ? [id] : [];
+  } catch (error) {
+    console.warn("recipe choice failed", error instanceof Error ? error.message : "unknown");
+    return keyed ? [keyed] : [];
+  }
+}
+
+async function dataAccessRecords(question, env, code = false, requestedModel = "auto") {
   const api = env.ATLAS_API_ORIGIN.replace(/\/$/, ""), headers = { "x-api-key": env.ATLAS_API_KEY };
   // A task's recipe, and the download recipe of the instrument the question names (its channels or dataset), if any.
   // A task recipe that lists the instruments it works for (the seismometers) needs no more for a place alone; for
   // the others, the instrument the question describes ("the Axial Base seafloor CTD") gives its dataset and variables.
-  const tasks = taskRecipeIds(question, TASK_RECIPES, { code });
+  const tasks = await taskAsked(question, env, code, requestedModel);
   if (tasks.length) {
     const listed = TASK_RECIPES.find((t) => t.chunk_id === tasks[0])?.instruments;
     const named = recipeChunkIds(question, listed ? [] : dataAccessInstruments(question, ASSET_DIRECTORY)).slice(0, 1);
@@ -814,9 +845,22 @@ async function generateAnswer(question, context, env, requestedModel = "auto") {
   // A single-route product (MultiDAS, OptoDAS, DAS24) was answered from its route before this; DAS21 and DAS25
   // have several routes, which the model lists.
   const mode = answerMode(question);
-  const prompt = answerPrompt({ question, evidence, sources: sourceList, mode, product: product && namedDas(question).about,
-    access: Boolean(context.access?.length), stations: context.orientation?.length ? placeStations(question, ASSET_DIRECTORY, INSTRUMENT_IDS) : [] });
-  return completePrompt(prompt, mode, env, requestedModel);
+  // A task's settings are filled in first, as a form; without one (the call failed, or no line of it could be read) the
+  // model writes the changed lines with its answer.
+  const recipeText = evidenceHits.find((hit) => hit.collection_id === TASK_COLLECTION)?.text, instruments = namedInstruments(question);
+  const formPrompt = recipeText && settingsFormPrompt({ question, evidence, recipeText, instruments });
+  let filled = null;
+  if (formPrompt) {
+    try {
+      filled = filledSettings((await completePrompt(formPrompt, "compact", env, requestedModel)).answer, { question, recipeText, instruments, refdes: ASSET_DIRECTORY.instruments.map((i) => i.refdes) });
+    } catch (error) {
+      console.warn("settings form failed", error instanceof Error ? error.message : "unknown");
+    }
+  }
+  const prompt = answerPrompt({ question, evidence, sources: sourceList, mode, filled, product: product && namedDas(question).about,
+    access: Boolean(context.access?.length), instruments, stations: context.orientation?.length ? placeStations(question, ASSET_DIRECTORY, INSTRUMENT_IDS) : [] });
+  const generated = await completePrompt(prompt, mode, env, requestedModel);
+  return filled ? { ...generated, answer: withFilledSettings(generated.answer, filled) } : generated;
 }
 
 async function completePrompt(prompt, mode, env, requestedModel = "auto") {
@@ -1071,6 +1115,7 @@ export default {
         appendix = linkAppendix(plan, linked.raw);
       }
       if (isAssetQuestion(query)) context.assets = await assetRecords(query, env);
+      if (asksStationChannels(query) && !code && !isDataAccessQuestion(query)) context.assets = [...await channelRecords(query, env), ...(context.assets || [])];
       if (namedCruises(query).length || asksCruiseDocuments(query)) context.cruise = await cruiseRecords(query, env);
       if (isOrientationQuestion(query)) context.orientation = await orientationRecords(query, env);
       if (isWatchQuestion(query)) context.watch = await watchRecords(env, ctx);
@@ -1079,7 +1124,7 @@ export default {
       // Download recipes reach the evidence only through the data access lookup: in the general results they named
       // other instruments' routes beside an answer ("AXBA1" brought the HPIES and current meter recipes).
       context.hits = (context.hits || []).filter((hit) => hit.collection_id !== RECIPE_COLLECTION && hit.collection_id !== TASK_COLLECTION);
-      if (code || isDataAccessQuestion(query) || taskRecipeIds(query, TASK_RECIPES).length) context.access = await dataAccessRecords(query, env, code);
+      if (code || isDataAccessQuestion(query) || taskRecipeIds(query, TASK_RECIPES).length) context.access = await dataAccessRecords(query, env, code, requestedModel);
       if (context.access?.length) context.hits = withoutOffRouteAccess(context.hits, context.access);
       if (code && !(context.access || []).some((hit) => [TASK_COLLECTION, RECIPE_COLLECTION].includes(hit.collection_id))) {
         return response({ query, answer: codeModeAnswer(TASK_RECIPES), answer_model: "RCA Atlas code recipes", answer_citations: [],

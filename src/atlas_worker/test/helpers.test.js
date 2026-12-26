@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
-import { paperKey, assetChunkIds, dataAccessSites, dataAccessInstruments, typeOnlyInstruments, isOrientationQuestion, isOrientationIssueQuestion, placeStations, orientationForStations, isDataAccessQuestion, distinctiveWords, isAssetQuestion, questionCodes, askedPlace, isPaperUsageQuestion, instrumentSearch, instrumentCodes, typeInventory, statusSearch, askedType, liveTargetOf, isStatusQuestion, refdesOf, liveStatusHit, locatedUntil, magnitudeFloor, isDasOverview, DAS_EXPERIMENTS, answerPrompt, axialDayWindow, evidencePackage, eventsInWindow, excerpt, isInstrumentInventoryQuestion, namedDas, parseHypo71Events, publicHit, searchText, sourceKey, sourceKind, fullTextFor, paperKeys, withPlaces, withRouteCitations, questionParts, interleave, taskRecipeIds, codeModeAnswer, isNonGeophysicalRequest, NON_GEOPHYSICAL_ANSWER, withTestedScript, withoutOffRouteAccess, isAxialRecord, isCoszoRecord, isMarginQuestion, offMargin, marginAssets, asksHys14Clock, hys14ClockRecord, hys14ClockNote } from "../src/helpers.js";
+import { askedSpan, spanSettings, paperKey, assetChunkIds, dataAccessSites, dataAccessInstruments, typeOnlyInstruments, isOrientationQuestion, isOrientationIssueQuestion, placeStations, orientationForStations, isDataAccessQuestion, distinctiveWords, isAssetQuestion, questionCodes, askedPlace, isPaperUsageQuestion, instrumentSearch, instrumentCodes, typeInventory, statusSearch, askedType, liveTargetOf, isStatusQuestion, refdesOf, liveStatusHit, locatedUntil, magnitudeFloor, isDasOverview, DAS_EXPERIMENTS, answerPrompt, axialDayWindow, evidencePackage, eventsInWindow, excerpt, isInstrumentInventoryQuestion, namedDas, parseHypo71Events, publicHit, searchText, sourceKey, sourceKind, fullTextFor, paperKeys, withPlaces, withRouteCitations, questionParts, interleave, taskRecipeIds, chosenTask, codeModeAnswer, isNonGeophysicalRequest, NON_GEOPHYSICAL_ANSWER, withTestedScript, withoutOffRouteAccess, isAxialRecord, isCoszoRecord, isMarginQuestion, offMargin, marginAssets, asksHys14Clock, hys14ClockRecord, hys14ClockNote } from "../src/helpers.js";
 
 const hypo71 = await readFile(new URL("./fixtures/hypo71_20260923.dat", import.meta.url), "utf8");
 
@@ -1075,11 +1075,10 @@ test("a task recipe's Sources line is one citation each; its header says task re
   assert.match(evidencePackage([withRouteCitations(hit)], numbers), /^Task recipe: X \(task recipe\) \| sources: \[1\] \[2\]/);
 });
 
-test("a task recipe in the evidence: its script changed only where it says, every step kept, nothing invented", () => {
+test("a task recipe in the evidence: the settings that change and no more, nothing invented", () => {
   const evidence = "Task recipe: Plot X (task recipe) | sources: [1]\n...\n\nHow to download AXCC1 data (download recipe) | sources: [2]\n...";
   const prompt = answerPrompt({ question: "write code to plot an earthquake at AXCC1", evidence, sources: [], mode: "compact", access: true });
-  assert.match(prompt, /copy the task recipe's script and change only the values its To change line names/);
-  assert.match(prompt, /Keep every processing step/);
+  assert.match(prompt, /only the settings lines that change, not the rest of the script/);
   assert.match(prompt, /never put a password, username or token/);
   assert.doesNotMatch(prompt, /change only its START and END/);   // not the download recipe's answer
   assert.match(prompt, /under 250/);
@@ -1110,12 +1109,46 @@ test("a task answer's script is the tested script with the model's settings; a b
   assert.doesNotMatch(out, /NEW = 3/);
   assert.match(out, /^Why\./);
   assert.match(out, /- A pitfall \[1\]\.$/);
-  assert.equal(withTestedScript("No script.", recipe), "No script.");
+  assert.match(withTestedScript("No script.", recipe), /^No script\.\n\n```python\n[\s\S]*STATION = "AXCC1"/);   // nothing to change
+  assert.match(withTestedScript('Why.\n\n```python\nVARS = {\n    "a": 9,\nSTATION = "AXEC2"\n```', recipe), /STATION = "AXEC2"[\s\S]*VARS = \{\n {4}"a": 1,\n\}/);   // a bracket left open
   // Cut off at the token limit inside the script: the whole script, with the settings written before the last line.
   const cut = withTestedScript("Why.\n\n```python\nimport x\nSTATION = \"AXEC2\"   # the station\nSTART, END = \"2025-03-01\", \"2025-03", recipe);
   assert.match(cut, /STATION = "AXEC2"/);
   assert.match(cut, /START, END = "2025-01-01", "2025-01-02"/);
   assert.match(cut, /response="csv"\)\n```$/);
+});
+
+test("the span a question asks for ends after its last day, month or year, and is written as the recipe's own settings", () => {
+  const span = (q) => askedSpan(q, "2026-12-25")?.map((t) => t.toISOString().slice(0, 16).replace("T00:00", "")).join(" ") ?? null;
+  assert.equal(span("Axial's uplift from March to October 2026"), "2026-03-01 2026-11-01");
+  assert.equal(span("the CTD for 10-14 August 2026"), "2026-08-10 2026-08-15");
+  assert.equal(span("April and May 2024"), "2024-04-01 2024-06-01");
+  assert.equal(span("offsets from September to December 2024"), "2024-09-01 2025-01-01");
+  assert.equal(span("November to February 2026"), "2025-11-01 2026-03-01");
+  assert.equal(span("the climatology, 2015 to 2026"), "2015-01-01 2027-01-01");
+  assert.equal(span("earthquakes from 2025"), "2025-01-01 2026-01-01");
+  assert.equal(span("RSAM over 3 days from 15 September 2026, one map every 6 hours"), "2026-09-15 2026-09-18");
+  assert.equal(span("on 5 October 2026 from 02:00 to 04:00 UTC"), "2026-10-05T02:00 2026-10-05T04:00");
+  assert.equal(span("for 30 minutes from 2026-11-01 06:00 UTC"), "2026-11-01T06:00 2026-11-01T06:30");
+  assert.equal(span("the first 2 weeks of August 2026"), "2026-08-01 2026-08-15");
+  assert.equal(span("since May 2024"), "2024-05-01 2026-12-26");
+  // No span, one clock time, another zone's time, part of a month, or spans to compare: left to the model.
+  for (const q of ["the 2015 eruption", "the M5.6 of 1 August 2026 at 12:31:05", "5 October 2026 from 7:00 to 9:00 pm Pacific", "early March 2025",
+    "March 2024 compared with March 2025", "before June 2024", "30 February 2026", "last week"]) assert.equal(span(q), null, q);
+  const set = (script, q) => spanSettings(script, askedSpan(q, "2026-12-25")), month = "for August 2026";
+  assert.deepEqual(set('START, END = "2025-01-01T00:00:00Z", "2025-02-01T00:00:00Z"   # the span', month), ['START, END = "2026-08-01T00:00:00Z", "2026-09-01T00:00:00Z"']);
+  assert.deepEqual(set('START, END = "2014-08-01", None   # days', month), ['START, END = "2026-08-01", "2026-09-01"']);
+  assert.deepEqual(set("START, END = datetime(2023, 9, 13), datetime(2023, 9, 16)", month), ["START, END = datetime(2026, 8, 1, 0, 0), datetime(2026, 9, 1, 0, 0)"]);
+  assert.deepEqual(set('START = UTCDateTime("2026-08-22")\nDAYS = 4', month), ['START = UTCDateTime("2026-08-01")', "DAYS = 31"]);
+  assert.deepEqual(set('ORIGIN = UTCDateTime("2025-10-15T04:43:15.86")\nBEFORE, AFTER = 5, 25', "2026-10-20 03:10 to 03:14 UTC"),
+    ['ORIGIN = UTCDateTime("2026-10-20T03:10:00")', "BEFORE, AFTER = 0, 240"]);
+  assert.deepEqual(set('CLIMATOLOGY = 2015, 2024\nSTART, END = "2014-10-01", "2026-11-01"', month), []);
+});
+
+test("a constant the recipe's To change line does not name keeps the recipe's value", () => {
+  const recipe = "To change: START for the span.\n\n```python\nSTART = 1\nVISITS = {\n    2014: 3,\n}\n```";
+  const out = withTestedScript("```python\nSTART = 2\nVISITS = [2016]\n```", recipe);
+  assert.match(out, /START = 2\nVISITS = \{\n {4}2014: 3,\n\}/);
 });
 
 test("when the high-rate seismic data stop reaching EarthScope, the count says so and since when", async (t) => {
@@ -1359,4 +1392,156 @@ test("code and task requests about non-geophysical sensors get the fixed answer;
   }
   assert.equal(isNonGeophysicalRequest("oxygen at Axial Base in March", { code: true }), true);   // the chat's Code toggle
   assert.equal(isNonGeophysicalRequest("tides at the eastern caldera", { code: true }), false);
+});
+
+test("records by the words people use: PAR, irradiance, nitrate, the profiler's current meter, a place's pressure", async () => {
+  const directory = JSON.parse(await readFile(new URL("../src/asset_directory.json", import.meta.url)));
+  const ids = (q) => assetChunkIds(q, directory);
+  assert.deepEqual(ids("What instrument changes has the Oregon Offshore shallow profiler PAR sensor had?"), ["ooi_assets_CE04OSPS-SF01B-3C-PARADA102"]);
+  assert.deepEqual(ids("since when is there irradiance at the Slope Base site, and with which serial numbers?"), ["ooi_assets_RS01SBPS-SF01A-3D-SPKIRA101"]);
+  assert.deepEqual(ids("since when is there nitrate at the Slope Base site, and with which serial numbers?"), ["ooi_assets_RS01SBPS-SF01A-4A-NUTNRA101"]);
+  assert.deepEqual(ids("What changes has the Axial shallow profiler current meter had?"), ["ooi_assets_RS03AXPS-SF03A-4B-VELPTD302"]);
+  assert.deepEqual(ids("since when is there pressure at Central Caldera, and with which serial numbers?"), ["ooi_assets_RS03CCAL-MJ03F-05-BOTPTA301"]);
+});
+
+test("a station's channels; a calibration record keeps its coefficients only when they are asked for", async () => {
+  const { asksStationChannels, calibrationDates } = await import("../src/helpers.js");
+  assert.equal(asksStationChannels("What channels are recorded at AXEC1?"), true);
+  assert.equal(asksStationChannels("Which channel does the lava flow in?"), false);
+  assert.equal(asksStationChannels("Which way does AXEC3's HH1 channel point?"), false);
+  const hit = { chunk_id: "ooi_assets_calibration_X", text: "Calibration coefficients of X.\nCalibration 2024-10-29 of serial number 16-50115 (file a/b__20241029.csv), used for deployment 9: CC_a0 = 1.2; CC_a1 = 3." };
+  assert.match(calibrationDates(hit, "Which calibration is it using?").text, /used for deployment 9\.$/);
+  assert.equal(calibrationDates(hit, "What are its calibration coefficients?"), hit);
+});
+
+test("an averaging period is written in the form the script reads", () => {
+  const recipe = (own) => `To change: AVERAGE.\n\`\`\`python\nAVERAGE = "${own}"   # the period\n\`\`\``;
+  const run = (own, written) => /AVERAGE = "([^"]*)"/.exec(withTestedScript("```python\nAVERAGE = \"" + written + "\"\n```", recipe(own)))[1];
+  assert.equal(run("1h", "1hour"), "1h");
+  assert.equal(run("1h", "3 hours"), "3h");
+  assert.equal(run("1h", "1 day"), "1D");
+  assert.equal(run("1day", "1 day"), "1day");
+  assert.equal(run("1D", "7D"), "7D");
+});
+
+test("the model checks the keywords' recipe, and chooses between the two when they differ", async () => {
+  const tasks = [["task_tide", "Remove the tide"], ["task_tide_gauge", "Compare two gauges"], ["task_noise", "Plot noise"]].map(([chunk_id, title]) => ({ chunk_id, title }));
+  const asked = [], run = (keyed, ...answers) => chosenTask("Compare the gauges", tasks, keyed, async (prompt) => { asked.push(prompt); return answers.shift(); });
+  assert.equal(await run("task_tide", "tide_gauge", "tide_gauge"), "task_tide_gauge");
+  assert.doesNotMatch(asked[1], /Plot noise/);   // the second time only the two are offered
+  assert.equal(await run("task_tide", "tide_gauge", "tide"), "task_tide");
+  assert.equal(await run("task_tide", "none"), "task_tide");
+  assert.equal(await run(null, "noise"), "task_noise");
+  assert.equal(await run(null, "none"), null);
+  assert.equal(await chosenTask("Download the gauge's data", tasks, null, async () => "tide"), null);
+});
+
+test("the site's latitude follows the dataset, and a year before 'earthquakes' is a span", () => {
+  const recipe = "```python\nDATASET = \"ooi-rs01sbps-sf01a-2a-ctdpfa102\"\nLAT, LON = 44.53, -125.39   # the site\n```\nTo change: DATASET, LAT and LON.";
+  const out = withTestedScript("```python\nDATASET = \"ooi-rs03axps-sf03a-2a-ctdpfa302\"\n```", recipe);
+  assert.match(out, /LAT, LON = 45\.83, -129\.75   # the site/);
+  const days = (q) => askedSpan(q, "2026-12-25")?.map((t) => t.toISOString().slice(0, 10));
+  assert.deepEqual(days("which way HYSB1 points using 2023 earthquakes"), ["2023-01-01", "2024-01-01"]);
+  assert.equal(askedSpan("strain from the DAS 2024 data", "2026-12-25"), null);
+});
+
+test("a quoted line above a setting is no setting; minutes of each hour are no span", () => {
+  const recipe = "To change: FMIN, MINUTES.\n```python\nFMIN = 5   # Hz\nMINUTES = 1\nprint(FMIN)\n```";
+  const out = withTestedScript("```python\n# asked: from 1 kHz, MINUTES = 9\nFMIN = 1000\n```", recipe);
+  assert.match(out, /FMIN = 1000/);
+  assert.match(out, /MINUTES = 1\nprint\(FMIN\)/);
+  const span = askedSpan("sound levels on 8 October 2026, using two minutes of each hour", "2026-12-25").map((t) => t.toISOString().slice(0, 10));
+  assert.deepEqual(span, ["2026-10-08", "2026-10-09"]);
+});
+
+test("beside a task recipe the download recipe's script is left out, and the instrument and band asked are named", () => {
+  const task = { chunk_id: "task_x", title: "Task", collection_id: "task_recipes", text: "Steps.\n```python\nFMIN, FMAX = 5, 50\nprint(FMIN)\n```\nTo change: FMIN, FMAX." };
+  const download = { chunk_id: "recipe_y", title: "Download", collection_id: "data_recipes", text: "Dataset ooi-y.\n```python\nSTART = 1\n```\n" };
+  const shown = (hits) => JSON.stringify(evidencePackage(hits, new Map()));
+  assert.match(shown([task, download]), /Dataset ooi-y/);
+  assert.doesNotMatch(shown([task, download]), /START = 1/);
+  assert.match(shown([download]), /START = 1/);
+  const prompt = answerPrompt({ question: "Levels from 1 to 30 kHz", mode: "compact", sources: [], instruments: [{ name: "X CTD", refdes: "RS01-AB" }], evidence: "X (task recipe) | sources: [1]\nFMIN, FMAX = 5, 6\n" });
+  assert.match(prompt, /1000 to 30000 Hz/);
+  assert.match(prompt, /X CTD, RS01-AB/);
+});
+
+test("a task's settings are taken from a form: only those the question has words for, in the script's form, with the Worker's span", async () => {
+  const { settingsFormPrompt, filledSettings, withFilledSettings } = await import("../src/helpers.js");
+  const recipeText = "To change: EVENT, QUERY, REGION, STATIONS, CHANNEL, T_SPEED.\n```python\nEVENT = None\nQUERY = dict(starttime=\"2026-09-28\", endtime=\"2026-09-29\", minmagnitude=4.5)\nREGION = (45.95, -130.0, 10.0)   # degrees\nSTATIONS = \"AXBA1,HYSB1\"\nCHANNEL = \"HDH\"\nT_SPEED = 1.485\nprint(QUERY)\n```";
+  const question = "Code for the T-wave of the M5.6 earthquake of 1 August 2026 within 500 km of 44 N 128 W at the AXAS1 and AXEC2 verticals", today = "2026-12-25";
+  const prompt = settingsFormPrompt({ question, evidence: "E", recipeText, today });
+  assert.match(prompt, /REGION = \(45\.95, -130\.0, 10\.0\)   # degrees\n/);
+  assert.match(prompt, /line[s]?, for EVENT; QUERY; REGION; STATIONS; CHANNEL; T_SPEED\.$/);
+  assert.match(prompt, /500 km is 4\.5 degrees/);
+  const lines = filledSettings("EVENT | the M5.6 earthquake | {\"time\": \"2026-08-01\", \"latitude\": 39.0}\nQUERY | none | keep\nREGION | within 500 km | (44.0, 128.0, 4.5)\n`STATIONS` | AXAS1 and AXEC2 | [\"AXAS1\", \"AXEC2\"]\nCHANNEL | verticals | ?HZ\nT_SPEED | none | 1.5\nPRINT | x | 1", { question, recipeText, today });
+  const script = withTestedScript(withFilledSettings("It finds the wave [1].\n\nSCRIPT\n\n- A caveat [1].", lines), recipeText);
+  assert.match(script, /^EVENT = None$/m);
+  assert.match(script, /^QUERY = dict\(starttime="2026-08-01", endtime="2026-08-02", minmagnitude=5\.3\)/m);
+  assert.match(script, /^REGION = \(44\.0, -128\.0, 4\.5\)   # asked: within 500 km$/m);
+  assert.match(script, /^STATIONS = "AXAS1,AXEC2"/m);
+  assert.match(script, /^CHANNEL = "\?HZ"/m);
+  assert.match(script, /^T_SPEED = 1\.485$/m);
+  assert.match(script, /^print\(QUERY\)\n```\n+- A caveat/m);
+  assert.doesNotMatch(script, /^SCRIPT/m);
+  assert.equal(filledSettings("I cannot fill this in.", { question, recipeText, today }), null);
+  assert.match(withFilledSettings("First.\n\n- Then.", ["A = 1"]), /^First\.\n\n```python\nA = 1\n```\n\n- Then\.$/);
+});
+
+test("the form's values are read in the script's form: half of a pair, a date, a number in quotes, one band, a bare name", async () => {
+  const { filledSettings } = await import("../src/helpers.js"), today = "2026-12-25";
+  const recipe = (body) => `To change: ${[...body.matchAll(/^([A-Z_, ]+) =/gm)].map((m) => m[1]).join(", ")}.\n\`\`\`python\n${body}\n\`\`\``;
+  const fill = (question, body, form) => filledSettings(form, { question, recipeText: recipe(body), today });
+  assert.deepEqual(fill("AXEC3 at 05:41:30 on 12 November 2026, 10 seconds before to 50 after, as acceleration, 5 to 40 Hz",
+    'NETWORK, STATION = "OO", "AXCC1"   # the station\nCHANNELS = None   # None: the fastest\nORIGIN = UTCDateTime("2025-10-15T04:43:15.86")   # UTC\nBEFORE, AFTER = 5, 25\nOUTPUT = "VEL"   # (m/s); "DISP" (m) or "ACC" (m/s²)\nFREQMIN, FREQMAX = 4.0, 50.0',
+    'NETWORK | the station | "OO"\nSTATION | AXEC3 | AXEC3\nCHANNELS | AXEC3 | None\nORIGIN | 05:41:30 on 12 November 2026 | "2026-11-12T05:41:30"\nBEFORE, AFTER | 10 seconds before to 50 after | (10, 50)\nOUTPUT | acceleration | ACC\nFREQMIN, FREQMAX | 5 to 40 Hz | "5.0", "40.0"'),
+  ['NETWORK, STATION = "OO", "AXEC3"   # asked: AXEC3', 'ORIGIN = UTCDateTime("2026-11-12T05:41:30")   # asked: 05:41:30 on 12 November 2026', "BEFORE, AFTER = 10, 50   # asked: 10 seconds before to 50 after", 'OUTPUT = "ACC"   # asked: acceleration', "FREQMIN, FREQMAX = 5.0, 40.0   # asked: 5 to 40 Hz"]);
+  const tremor = 'STATIONS = ["AXCC1", "AXEC2"]   # the stations\nBANDS = [(2.0, 8.0), (8.0, 25.0)]   # Hz\nWINDOW = 600   # seconds\nLAT = 44.5\nOUTPUT = "VEL"   # or "DISP"';
+  assert.deepEqual(fill("tremor at HYSB1 in the 3-12 Hz band", tremor, "STATIONS | HYSB1 | HYSB1\nBANDS | 3.0 12.0 | 3.0 12.0\nWINDOW | 600 | 300\nLAT | tremor | \"45.8\"\nOUTPUT | tremor | MSEED"),
+    ['STATIONS = ["HYSB1"]   # asked: HYSB1', "BANDS = [(3.0, 12.0)]   # asked: 3.0 12.0", "LAT = 45.8   # asked: tremor"]);
+  // Rows that give the words but not the names are read in order.
+  assert.deepEqual(fill("gaps over 10 seconds at AXCC1", 'STATIONS = "AX*"\nMIN_GAP = 1.0', "AXCC1 | at AXCC1 | [\"AXCC1\"]\n10 | over 10 seconds | 10"),
+    ['STATIONS = "AXCC1"   # asked: at AXCC1', "MIN_GAP = 10   # asked: over 10 seconds"]);
+  assert.deepEqual(fill("a spectrogram from 1 to 30 kHz", "FMIN, FMAX = 5, 32000", "FMIN, FMAX | 1 to 30 kHz | 1, 30"), ["FMIN, FMAX = 1000, 30000   # asked: 1 to 30 kHz"]);
+  // What the Worker knows it puts in itself: the radius in degrees, and which CTD is the profiler's.
+  assert.deepEqual(fill("earthquakes within 300 km of Axial", "REGION = None   # None: anywhere", "REGION | 300 km of Axial | (45.95, -130.0, 4.5)"), ["REGION = (45.95, -130.0, 2.7)   # asked: 300 km of Axial"]);
+  const pair = 'PROFILER = "ooi-a"\nFIXED = "ooi-b"';
+  assert.deepEqual(filledSettings('PROFILER | shallow profiler CTD | "ooi-x"\nFIXED | none | keep', { question: "the shallow profiler CTD against the platform's", recipeText: recipe(pair), today,
+    instruments: [{ refdes: "CE04OSPS-PC01B-4A-CTDPFA109" }, { refdes: "CE04OSPS-SF01B-2A-CTDPFA107" }] }),
+  ['PROFILER = "ooi-ce04osps-sf01b-2a-ctdpfa107"   # asked: shallow profiler CTD', 'FIXED = "ooi-ce04osps-pc01b-4a-ctdpfa109"']);
+  // The span's words set the span only; a number for a setting whose example is None is a number.
+  const spec = 'START = datetime.datetime(2025, 10, 15, 3, 18)\nMINUTES = 5\nAVERAGE = None   # seconds; None: 1\nHYDROPHONE = "LJ03A"', half = "a spectrogram at LJ01A for 30 minutes from 2026-11-01 06:00 UTC";
+  assert.deepEqual(fill(half, spec, 'AVERAGE | 30 minutes | 1800\nHYDROPHONE | LJ01A | LJ01A'),
+    ["START = datetime.datetime(2026, 11, 1, 6, 0)", "MINUTES = 30", 'HYDROPHONE = "LJ01A"   # asked: LJ01A']);
+  assert.ok(fill(`${half}, 5-second averages`, spec, 'AVERAGE | 5-second averages | "5"').includes("AVERAGE = 5   # asked: 5-second averages"));
+  // Quotes around a whole value come off, and the smallest magnitude is the question's own.
+  const psd = 'CHANNEL = None   # None: its fastest vertical; or "BHZ"\nDEPTHS = (40, 180)   # m\nLAT = 45.8', noise = "spectra from the seafloor ADCP, fastest channel";
+  assert.deepEqual(fill(noise, psd, 'CHANNEL | fastest channel | "None"\nDEPTHS | the seafloor ADCP | "(100, 400)"\nLAT | seafloor ADCP | "44.37"').map((l) => l.split("   #")[0]), ["DEPTHS = (100, 400)", "LAT = 44.37"]);
+  const events = 'QUERY = dict(starttime="2025-07-29", endtime="2025-07-30", minmagnitude=8)   # the catalogue search\nMIN_RATE = 20', ask = (m) => fill(`waveforms of ${m} in September 2026`, events, "QUERY | x | None\nMIN_RATE | x | 20").join();
+  for (const m of ["M4.5 or larger earthquakes", "earthquakes of magnitude 4.5 and up", "M4.5+ earthquakes", "earthquakes above M4.5"]) assert.match(ask(m), /2026-09-01.*minmagnitude=4\.5\)/);
+  assert.match(ask("the M5.8 earthquake"), /minmagnitude=5\.5\)/);   // one earthquake: a little under its magnitude
+  // A station the question names is the script's, though the form gives it alone or not at all.
+  const site = 'NETWORK, STATION = "OO", "AXCC1"   # the station\nPPSD_LENGTH = 3600', two = 'STATIONS = ["AXCC1", "AXEC2"]   # the stations\nPPSD_LENGTH = 3600';
+  for (const form of ['NETWORK, STATION | the station | "AXEC2"', "PPSD_LENGTH | x | 3600"]) assert.match(fill("noise PSD of the AXEC2 seismometer", site, form).join(), /^NETWORK, STATION = "OO", "AXEC2"/);
+  assert.match(fill("tremor at HYS14 and HYSB1", two, "PPSD_LENGTH | x | 3600").join(), /^STATIONS = \["HYS14", "HYSB1"\]/);
+  assert.deepEqual(fill("noise PSD at AXCC1", site, "PPSD_LENGTH | x | 3600"), []);
+  // Found in the final test: a quote in the question's words lost the line, and with it the earthquake asked for.
+  const quake = 'EVENT = None\nQUERY = dict(starttime="2026-09-28T04:00:00", endtime="2026-09-28T05:00:00", minmagnitude=4.5)\nREGION = (45.95, -130.0, 10.0)   # where\nCHANNEL = "HDH"';
+  const T = "T-wave of the M5.6 earthquake on 20 July 2026 at the Axial hydrophones";
+  const got = fill(T, quake, 'QUERY | starttime="2026-07-20", endtime="2026-07-21" | dict(starttime="2026-07-20", endtime="2026-07-21", minmagnitude=5.6)\nREGION | the M5.6 earthquake on 20 July 2026 at the Axial | (43.9, -128.3, 10.0)').join("\n");
+  assert.match(got, /QUERY = dict\(starttime="2026-07-20", endtime="2026-07-21", minmagnitude=5\.3\)/);
+  assert.doesNotMatch(got, /REGION|asked: [^\n]*["']/);
+  assert.match(fill("earthquakes off Blanco, 20 July 2026", quake, "REGION | off Blanco | (43.9, -128.3, 3.0)").join(), /REGION = \(43\.9/);
+  assert.match(fill("waveforms of earthquakes on the Blanco fracture zone at Axial", quake, "REGION | the Blanco fracture zone, or Axial's caldera | (43.9, -128.6, 2.0)").join(), /REGION = \(43\.9/);
+  const flow = 'DATASET = "RS01SBPS-PC01A-05-ADCPTD102-streamed-adcp_velocity_beam"   # an ADCP\nDEPTHS = (40, 180)   # m: the bins';
+  assert.match(fill("inertial peak in the Slope Base seafloor ADCP currents", flow, 'DATASET | Slope Base seafloor ADCP | "RS01SLBS-LJ01A-10-ADCPTE101-streamed-adcp_velocity_beam"\nDEPTHS | seafloor ADCP | (100, 400)').join("\n"), /DEPTHS = \(0, 3000\)/);
+});
+
+test("lengths, halves and quarters in a question's span", () => {
+  const span = (q) => askedSpan(q, "2026-12-25")?.map((t) => t.toISOString().slice(0, 10)).join(" ");
+  assert.equal(span("10-minute RSAM at AXID1 for the week from 1 November 2026"), "2026-11-01 2026-11-08");
+  assert.equal(span("Give me code for 10-minute RSAM at AXAS2 over the week from 8 November 2026"), "2026-11-08 2026-11-15");
+  assert.equal(span("seismicity in the second half of 2023"), "2023-07-01 2024-01-01");
+  assert.equal(span("the third quarter of 2024"), "2024-07-01 2024-10-01");
+  assert.equal(span("the first half of October 2026"), "2026-10-01 2026-10-16");
 });
